@@ -6,8 +6,6 @@ export const prerender = true;
 export function GET() {
   const body = [
     "User-agent: *",
-    // No Content Signals line yet: Miso hasn't chosen a policy
-    // (https://contentsignals.org). Add one deliberately.
     "Allow: /",
     "",
     `Sitemap: ${new URL(withBase("/sitemap-index.xml", import.meta.env.BASE_URL), config.site).href}`,

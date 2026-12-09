@@ -125,8 +125,6 @@ const nimbusConfig = defineNimbusConfig({
 
 export default defineConfig({
   site: "https://docs.miso.fm",
-  // Old /packages and /protocol URLs, kept working after the move to /move, and
-  // pages of renamed packages.
   redirects: {
     "/packages": "/move/",
     "/packages/framework": "/move/framework/",

@@ -42,7 +42,6 @@ for (const file of markdownFiles(docsDir)) {
     throw new Error(`Missing Markdown export for ${sourcePath}`);
   }
   const html = readFileSync(join(distDir, route, 'index.html'), 'utf8');
-  // Nimbus's NimbusHead emits both discovery links as absolute alternates.
   const markdownLink = `<link rel="alternate" type="text/markdown" href="https://docs.miso.fm/${route}index.md">`;
   const llmsLink = '<link rel="alternate" type="text/plain" href="https://docs.miso.fm/llms.txt" title="LLM index">';
   if (!html.includes(markdownLink) || !html.includes(llmsLink)) {

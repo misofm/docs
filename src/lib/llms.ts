@@ -1,6 +1,5 @@
 import type { CollectionEntry } from 'astro:content';
 
-/** The reading order used by the complete Markdown export. */
 export const docIds = [
   'move/music-protocol',
   'move/party-protocol',
