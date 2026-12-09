@@ -2,8 +2,6 @@ import { getCollection } from 'astro:content';
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { docIds, renderMarkdown } from '../../lib/llms';
 
-// Miso keeps its curated Markdown export instead of Nimbus's markdownRoute():
-// only pages in `docIds` are exported, each with a canonical-page header.
 export const getStaticPaths = (async () => {
   const entries = await getCollection('docs');
   return entries

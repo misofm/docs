@@ -1,7 +1,3 @@
-/**
- * The Miso mark, drawn once for the header (Logo.astro) and the social cards
- * (src/pages/og/_card.ts). Single colour: each place fills it with its text colour.
- */
 export const logo = {
   width: 994,
   height: 917,
