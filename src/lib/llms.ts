@@ -44,7 +44,6 @@ export const docIds = [
   'move/framework/genre',
   'move/framework/release-track-data',
   'move/framework/release-track-iterator',
-  'move/framework/vault',
   'move/music-protocol/integrating',
   'licensing',
 ] as const;

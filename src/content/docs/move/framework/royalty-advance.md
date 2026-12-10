@@ -103,7 +103,7 @@ fun refund<Share, Currency>(self: RoyaltyAdvanceOffer<Share, Currency>) {
 
 The payment returns to the stored `provider` address, not the cap's holder. After an accept or `cancel_expired`, the provider cap points at a deleted offer. Delete it with `destroy_provider_cap`.
 
-**The expiry is the provider's recovery bound.** Without the provider cap, the payment stays in the offer until accepted or expired, then anyone can call `cancel_expired`. Keep the cap in a wallet, Party, or [Vault](/move/framework/vault/), and prefer a short expiry.
+**The expiry is the provider's recovery bound.** Without the provider cap, the payment stays in the offer until accepted or expired, then anyone can call `cancel_expired`. Keep the cap in a wallet, a Party, or any object that can hold it, and prefer a short expiry.
 
 ## Failure Cases
 

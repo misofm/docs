@@ -3,7 +3,7 @@ title: Party Wallet
 description: Take objects, coins, and accumulator funds sent to a Party's address, using the Party's admin capability.
 ---
 
-`party_wallet` collects what others sent to a Party's address, using the `PartyAdminCap`, and returns it to the caller. It is an [Action](/move/framework/#actions-and-plugins): it takes the raw capability, stores no data, and composes with other calls or a [Vault](/move/framework/vault/).
+`party_wallet` collects what others sent to a Party's address, using the `PartyAdminCap`, and returns it to the caller. It is an [Action](/move/framework/#actions-and-plugins): it takes the raw capability, stores no data, and composes with other calls.
 
 ## A Party's Two Inboxes
 
@@ -81,33 +81,21 @@ A redemption also produces the accumulator's own withdrawal effect. If you index
 
 ## Composing in One Transaction
 
-Each operation returns its asset, so combine it with other calls in one programmable transaction. The cap can be owned or borrowed from a [Vault](/move/framework/vault/). The tests show the Vault case (excerpt; `action` is `party_wallet`, `ticket` builds a `Receiving` for a coin sent to the Party):
+Each operation returns its asset, so combine it with other calls in one programmable transaction. The cap can be held by a wallet, a Party, or any object that can hold it; the transaction only needs a reference to it.
 
-```move
-let (party_admin_cap, receipt) = vault.borrow_as_admin(&vault_admin_cap);
-let cap_id = object::id(&party_admin_cap);
-let received = action::receive_balance<SUI>(
-    &mut party,
-    &party_admin_cap,
-    vector[ticket<Coin<SUI>>(coin_id)],
-);
-assert_eq!(balance::destroy_for_testing(received), 900);
-vault.put_back(party_admin_cap, receipt);
-```
-
-Before the transaction ends, send the balance through `coin::from_balance` and a transfer, or into another package's call. Put the Party cap back in the same transaction; [Vault](/move/framework/vault/#leases) explains why.
+Before the transaction ends, send the balance through `coin::from_balance` and a transfer, or into another package's call.
 
 The package has no recipient parameters, internal transfers, coin-returning wrappers, batch helpers, or `entry` functions. The caller's transaction decides.
 
 ## Why There Is No Wallet Plugin
 
-A plugin borrows a capability from a Vault and calls an Action without the admin present, which suits operations whose result goes somewhere fixed. Every `party_wallet` operation returns an object or `Balance` to the caller, so a permissionless plugin would hand the Party's assets to any caller. The repository has no Party wallet plugin. `party_wallet` defines no witnesses, installation records, or Vault types. Vault appears only in its tests.
+A plugin uses a capability and calls an Action without the admin present, which suits operations whose result goes somewhere fixed. Every `party_wallet` operation returns an object or `Balance` to the caller, so a permissionless plugin would hand the Party's assets to any caller. The repository has no Party wallet plugin. `party_wallet` defines no witnesses or installation records.
 
 ## Never Send the PartyAdminCap to Its Own Party
 
-Each Party has exactly one `PartyAdminCap`, derived at creation, and receiving anything from the Party's address requires it. Sent to the Party's own address, the cap is locked there permanently (receiving it back requires itself) and the Party can never be administered again. The same lock applies to the `VaultAdminCap` of a Vault holding the Party's cap, unless a plugin authorized on that Vault can borrow the cap.
+Each Party has exactly one `PartyAdminCap`, derived at creation, and receiving anything from the Party's address requires it. Sent to the Party's own address, the cap is locked there permanently (receiving it back requires itself) and the Party can never be administered again.
 
-Before transferring a `PartyAdminCap`, or a `VaultAdminCap` for one, check that the recipient is not `inbox_address` of the Party it controls.
+Before transferring a `PartyAdminCap`, or an object holding one, check that the recipient is not `inbox_address` of the Party it controls.
 
 ## Failure Cases
 
@@ -132,7 +120,7 @@ Events carry no coin IDs. The transaction's inputs and effects record them.
 
 ## Deployment
 
-`party_wallet` pins `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4) and `hikida` at `e245b09f`, and uses `vault` only in test mode. Its [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/Published.toml) records two generations:
+`party_wallet` pins `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4) and `hikida` at `e245b09f`. Its [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/Published.toml) records two generations:
 
 - **Mainnet** `published-at = "0x19555c911bfdfe63b2efa3a942cf11f7b5dfe54c929f38fff754a16a3f51508c"`. Recorded after the last source and pin change, so it matches this source.
 - **Testnet** `published-at = "0xbd3fbf4a6bb5c5a68f3060188f8ae17039fa8e38802bf8058230cf19812d3f59"`. Recorded before later source changes and core re-pins, so it predates this source.

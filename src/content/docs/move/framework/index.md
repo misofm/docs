@@ -50,7 +50,7 @@ Extensions describe objects. They move no value and custody no capabilities. A s
 
 An **Action** takes a raw capability or a mutable Player and returns assets to the caller, so it composes in one programmable transaction. Two exist: [`party_wallet`](/move/framework/party-wallet/) under [Party Extensions](#party-extensions) and [`player_wallet`](/move/framework/player-wallet/) under [Records and Player](#records-and-player).
 
-Permissionless automation belongs in a separate entry-only **plugin** that holds a capability in a [`vault`](/move/framework/vault/) and calls an Action. There is deliberately no Party wallet plugin: every `party_wallet` operation returns assets to its caller, so permissionless automation would only extract them.
+Permissionless automation belongs in a separate entry-only **plugin** that can use a capability and calls an Action. There is deliberately no Party wallet plugin: every `party_wallet` operation returns assets to its caller, so permissionless automation would only extract them.
 
 ## Composition Extensions
 
@@ -142,7 +142,6 @@ Shared building blocks. They attach nothing to a work or a Party.
 | [`genre`](/move/framework/genre/) | A canonical genre vocabulary as on-chain objects, shared by the genre extensions. |
 | [`release_track_data`](/move/framework/release-track-data/) | `ReleaseTrackData<Data>`: one value per track of a release, aligned to its track list by construction. Used by `release_cover_art`. |
 | [`release_track_iterator`](/move/framework/release-track-iterator/) | `ReleaseTrackIterator<Witness>`: a witness-gated hot potato that walks a release's track list, one typed call per track. No package uses it at this commit. |
-| [`vault`](/move/framework/vault/) | Generic capability custody and temporary exact-return leases. |
 
 ## Compatibility and Deployments
 
@@ -155,7 +154,7 @@ royalty_pool = { git = "https://github.com/misofm/framework.git", subdir = "roya
 
 Packages in the repository depend on each other by local path. At this commit every package using the core pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4). These are the core sources recorded as published on mainnet. The [Party](/move/party-protocol/) and [Music](/move/music-protocol/) protocol pages describe the same commits.
 
-No package is upgraded in place. `Published.toml` records a deployed generation that may not match current source, so each package page says whether it does. At this commit **every package has a mainnet generation recorded after its last source change**, so mainnet matches the source on each page. [`recording_advisory`](/move/framework/recording-advisory/) follows a later commit that removed its `Cleaned` value, republished on mainnet from that source. For `audio`, `audio_verifier`, `genre`, and `vault`, the only later change is a comment marker, which does not change bytecode. Testnet entries, where present, record earlier generations.
+No package is upgraded in place. `Published.toml` records a deployed generation that may not match current source, so each package page says whether it does. At this commit **every package has a mainnet generation recorded after its last source change**, so mainnet matches the source on each page. [`recording_advisory`](/move/framework/recording-advisory/) follows a later commit that removed its `Cleaned` value, republished on mainnet from that source. For `audio`, `audio_verifier`, and `genre`, the only later change is a comment marker, which does not change bytecode. Testnet entries, where present, record earlier generations.
 
 A consumer accepts only types from the generation it links. Shared objects such as `GenreRegistry`, `AudioRegistry`, and an `EnclavePolicy` are created per generation, with IDs from each publish transaction. Before constructing a transaction, use the package IDs and API of the generation deployed on your network.
 
