@@ -79,7 +79,7 @@ Both caps are `key, store`, carry the `grant_id`, and derive from the grant: at 
 - **`RoyaltyGrantOwnerCap`**, at `derive_owner_cap_address(grant)`, is returned by `new`. It cancels a pending grant, changes the owner's payout address, and reclaims the stake after the end. `cancel` or `reclaim` consumes it with the grant. Nothing else destroys it.
 - **`RoyaltyGrantRecipientCap`**, at `derive_recipient_cap_address(grant)`, does not exist while pending. `activate` returns it to the recipient. It changes the recipient's payout address and can waive. `destroy_recipient_cap` gives up those actions for good while payouts to the stored address continue. After `reclaim` the cap points to a deleted grant. Destroy it for the storage rebate.
 
-Whoever holds a cap plays the role, so a Party, a [Vault](/move/framework/vault/), or any object can hold either. Transferring the cap moves the role, not the payout address: the new holder calls `set_owner` or `set_recipient`.
+Whoever holds a cap plays the role, so a Party or any object that can hold the cap can hold either. Transferring the cap moves the role, not the payout address: the new holder calls `set_owner` or `set_recipient`.
 
 ## Creating a Grant
 
@@ -185,7 +185,7 @@ The owner cap's holder then calls `reclaim(grant, owner_cap, clock)`, which dele
 - **Sweep before changing the recipient.** `set_recipient` does not settle accrued royalties, so the new recipient gets those earned before the change. A recipient selling its position sweeps first, in the same transaction.
 - **Sweep before the end.** Royalties accrued before `ends_at_ms` but swept after it go to the owner, as do those pending at `waive`. Royalties pending at `reclaim` leave with the stake. A recipient owed them sweeps first.
 - **Off-chain payment: grant, activate, then pay.** A grant cannot prove off-chain payment. The owner creates the grant, the payer checks its terms and activates, and only then pays, because an active grant binds the owner. If the payer never pays, the stake stays locked until the term ends, the amount is repaid, or the payer waives. Use [`royalty_advance`](/move/framework/royalty-advance/) whenever payment can be on-chain. Use off-chain grants only between parties who trust each other.
-- **Keep the owner cap.** Without it the grant can be neither cancelled nor reclaimed. The stake stays locked and sweeps keep paying `owner`. Hold it in a wallet, Party, or [Vault](/move/framework/vault/) you control.
+- **Keep the owner cap.** Without it the grant can be neither cancelled nor reclaimed. The stake stays locked and sweeps keep paying `owner`. Hold it in a wallet, Party, or other object you control.
 - **Pool linkage.** A grant reaches only pools of the `royalty_pool` package it links. Link the `royalty_pool` the live pools come from.
 
 ## Failure Cases

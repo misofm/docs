@@ -112,7 +112,6 @@ const nimbusConfig = defineNimbusConfig({
                   { label: "Genre", link: "/move/framework/genre/" },
                   { label: "Release Track Data", link: "/move/framework/release-track-data/" },
                   { label: "Release Track Iterator", link: "/move/framework/release-track-iterator/" },
-                  { label: "Vault", link: "/move/framework/vault/" },
                 ],
               },
             ],
