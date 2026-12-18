@@ -1,6 +1,6 @@
 ---
 title: Release Credits
-description: Primary and featured artist billing for Parties on a Release.
+description: List primary and featured artists on a release.
 ---
 
 `release_credits` stores one billing credit per [Party](/move/party-protocol/) on a [Release](/move/music-protocol/release/). Use it to set or show primary and featured artists.
@@ -98,10 +98,11 @@ An empty or over-long display name, no roles, or a repeated role abort earlier, 
 
 The credit order and `has_credits` follow from replaying these events in order.
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_credits/Published.toml) records a mainnet publication at `0x56a93c545cb2eb67c739a0db7181d7bba70c5e2999ec5ce30787a880079b2919`, recorded after the last change to this package's source and manifest and to its local dependency `credit`, so it matches this source. The testnet entry predates this source: recorded before the package was repinned to the mainnet core. The README mentions no audit. The package pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4). The 22 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x8c62907ff41e9a7dbd6b2ba6101a6e5d57e3cc85358daae1f45db04340373c89/contracts) `0x8c62907ff41e9a7dbd6b2ba6101a6e5d57e3cc85358daae1f45db04340373c89`
+- [Testnet](https://suiscan.xyz/testnet/object/0xfe378d5b118e554597a6e6939ebd771e5d0080f1237579cf5fae74def639596e/contracts) `0xfe378d5b118e554597a6e6939ebd771e5d0080f1237579cf5fae74def639596e`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_credits) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_credits/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_credits/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_credits/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_credits/README.md), modules [`release_credits`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_credits/sources/release_credits.move) and [`release_party_role`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_credits/sources/release_party_role.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_credits/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

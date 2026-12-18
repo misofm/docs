@@ -1,6 +1,6 @@
 ---
 title: Recording Credits
-description: Credit Parties on a recording with a display name and roles, including primary and featured artists.
+description: Credit performers, producers, and other contributors on a recording.
 ---
 
 `recording_credits` stores one credit per [Party](/move/party-protocol/) on a [Recording](/move/music-protocol/recording/): a display name plus up to 10 of 33 roles. Use it to bill performers and producers, and to mark primary and featured artists.
@@ -92,11 +92,7 @@ The `Primary` and `Featured` roles bill a Party as primary or featured artist. T
 Both views share one private check. `borrow` aborts without a record, so `has_credits` is tested first:
 
 ```move
-fun has_role<RecordingShare>(
-    recording: &Recording<RecordingShare>,
-    party_id: ID,
-    role: RecordingPartyRole,
-): bool {
+fun has_role(recording: &Recording, party_id: ID, role: RecordingPartyRole): bool {
     has_credits(recording) &&
         borrow(recording.uid()).credits.try_get(&party_id).is_some_and!(|credit| credit.roles().contains(&role))
 }
@@ -136,9 +132,9 @@ credits::add_credit(
 `add_credit` validates roles, authorizes, then checks stored state:
 
 ```move
-public fun add_credit<RecordingShare>(
-    recording: &mut Recording<RecordingShare>,
-    cap: &RecordingAdminCap<RecordingShare>,
+public fun add_credit(
+    recording: &mut Recording,
+    cap: &RecordingAdminCap,
     party: &Party,
     credit: Credit<RecordingPartyRole>,
 ) {
@@ -166,7 +162,7 @@ public fun add_credit<RecordingShare>(
 ```
 
 - **Role checks run before the cap.** More than 10 roles, or both artist roles, abort whatever cap is supplied. The [`credit`](/move/framework/credit/) library allows 50 roles. `ETooManyRoles` is this package's tighter limit.
-- **Only the recording's admin writes.** `uid_mut(cap)` accepts only the `RecordingAdminCap` of the recording's share type. A cap for another recording does not type-check.
+- **Only the recording's admin writes.** `uid_mut(cap)` checks the capability against the work’s ID.
 - **The Party must exist but is not asked.** `add_credit` takes `&Party`. Its admin does not sign, so a credit is the recording admin's attribution, not the Party's acknowledgement. It confers no shares or royalties, and no economics read it.
 - **Capacity is checked before duplicates.** At 150 credits, re-crediting an existing Party reports `ETooManyCredits`.
 
@@ -193,7 +189,7 @@ There is no update. In one transaction, call `remove_credit(recording, cap, part
 | An empty instrument name | `new_instrumentalist_role` aborts with `recording_party_role::EEmptyInstrument` (0). |
 | An instrument name over 100 bytes | `new_instrumentalist_role` aborts with `recording_party_role::EInstrumentTooLong` (1). |
 | An invalid display name, no roles, more than 50 roles, or a duplicate role | `credit::new` aborts; see [`credit`](/move/framework/credit/). |
-| A cap for a different recording | Does not type-check: the cap's share type must match the recording's. |
+| A cap for a different recording | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 
 ## Events
 
@@ -204,10 +200,11 @@ There is no update. In one transaction, call `remove_credit(recording, cap, part
 
 Each successful write emits one event. Replaying them in order rebuilds credits, order, and artist roles. The largest added event (200-byte display name, ten instrumentalist roles with 100-byte names and levels) is 1,307 bytes. Events omit the composition ID. Join it from the core `RecordingCreatedEvent`.
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_credits/Published.toml) records mainnet `published-at = "0x3fbde180089e62cef1666dc452bb6006cd2da0e948a2bfce27ce779b61b60a37"`, after the last source change, so it matches this page. The testnet entry, `published-at = "0x5e196e56a0e47c6f02e23737a5ea28a1a87f1df36936aa624f8bffeed95f2d7f"`, predates this source and the `Primary` and `Featured` roles. The README makes no audit statement. `Move.toml` pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4), and depends on `credit` by local path. The 31 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xbed8db31519c226c9825a3d182ecf96a660d4dbd76f9d199beb73f470a077b8d/contracts) `0xbed8db31519c226c9825a3d182ecf96a660d4dbd76f9d199beb73f470a077b8d`
+- [Testnet](https://suiscan.xyz/testnet/object/0xd6b3f304cb21bacbbf21cf48667137e5a38428b587b98ed8b73dc245ac32ef63/contracts) `0xd6b3f304cb21bacbbf21cf48667137e5a38428b587b98ed8b73dc245ac32ef63`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_credits) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_credits/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_credits/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_credits/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_credits/README.md), modules [`recording_credits`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_credits/sources/recording_credits.move) and [`recording_party_role`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_credits/sources/recording_party_role.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_credits/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

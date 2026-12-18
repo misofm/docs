@@ -1,6 +1,6 @@
 ---
 title: Party Profile
-description: Store a Party's profile card (biographies, country, languages), replaced whole.
+description: Update a Party’s biographies, country, and languages together.
 ---
 
 `party_profile` stores one profile card on a [Party](/move/party-protocol/): biographies, country, and languages. Use it to render or edit a Party's profile page.
@@ -56,7 +56,7 @@ A new card overwrites the existing one. An equal card writes and emits nothing.
 
 Biographies are user-controlled text: sanitize before rendering. A profile is the Party administrator's unverified claim.
 
-The published `Profile` layout will not change. The [Party roadmap](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/ROADMAP.md) plans fields such as pronouns in a separate successor package with an explicit migration.
+Use [Party Link](/move/framework/party-link/), [Party Avatar](/move/framework/party-avatar/), and [Party Hero](/move/framework/party-hero/) for the other profile fields.
 
 ## Failure Cases
 
@@ -80,10 +80,11 @@ The published `Profile` layout will not change. The [Party roadmap](https://gith
 
 The set event carries the whole card, with `country` and `languages` as code strings. Indexers need not read the Party.
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_profile/Published.toml) records a mainnet publication at `0x64ad526937620a110d20884027ff268505c76b3a19910619f3afca1f516d46ca`, It postdates the last source and manifest change, so it matches this source. The testnet entry predates this source and the repin to the mainnet core. The README mentions no audit. Pins `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4), and `country_code` and `language_code` at exact Git revisions. The 23 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xf30801445c610511a67197c127602d359a71c3aee61357eab610412c078b9659/contracts) `0xf30801445c610511a67197c127602d359a71c3aee61357eab610412c078b9659`
+- [Testnet](https://suiscan.xyz/testnet/object/0xc11be953c2de8e44386da54f6728336e284a114fa24a5996463b758fa67ae7f6/contracts) `0xc11be953c2de8e44386da54f6728336e284a114fa24a5996463b758fa67ae7f6`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_profile) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_profile/LICENSE.md). Core Party remains Apache-2.0. The docs' Apache license does not relicense the excerpts.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_profile/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_profile/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_profile/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_profile/sources/party_profile.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_profile/tests/party_profile_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

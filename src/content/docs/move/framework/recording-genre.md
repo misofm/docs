@@ -21,14 +21,10 @@ Each genre is one dynamic field on the recording, keyed by the `Genre` object's 
 
 ## Adding and Removing Genres
 
-`add_genre` takes the `RecordingAdminCap<RecordingShare>` and the `Genre` object:
+`add_genre` takes the `RecordingAdminCap` and the `Genre` object:
 
 ```move
-public fun add_genre<RecordingShare>(
-    recording: &mut Recording<RecordingShare>,
-    cap: &RecordingAdminCap<RecordingShare>,
-    genre: &Genre,
-) {
+public fun add_genre(recording: &mut Recording, cap: &RecordingAdminCap, genre: &Genre) {
     let recording_id = object::id(recording);
     let genre_id = object::id(genre);
     let uid = recording.uid_mut(cap);
@@ -39,7 +35,7 @@ public fun add_genre<RecordingShare>(
 ```
 
 - **Only vocabulary genres can be added.** The ID comes from a `&Genre`, a frozen object.
-- **Only the recording's admin can write.** Another recording's cap has a different share type, so the transaction is rejected before the call runs.
+- **Only the recording's admin can write.** The core checks the recording ID on the cap at runtime.
 - **The event carries the name.** `genre_name` is copied from the `Genre`; indexers need no lookup.
 
 Anyone can create a missing genre. `genre::new` returns the `Genre` and `genre::freeze_genre` must consume it in the same transaction, so run `add_genre` between them in one programmable transaction. A `Genre` from a different `genre` deployment has a different type and is rejected.
@@ -52,7 +48,7 @@ Anyone can create a missing genre. `genre::new` returns the `Genre` and `genre::
 | --- | --- |
 | Adding a genre already on the recording | `add_genre` aborts with `EGenreAlreadyAdded` (0). |
 | Removing a genre not on the recording | `remove_genre` aborts with `EGenreNotFound` (1). |
-| A cap for another recording | The transaction is rejected before the call runs, because the cap's share type differs. |
+| A cap for another recording | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 
 ## Events
 
@@ -61,10 +57,11 @@ Anyone can create a missing genre. `genre::new` returns the `Genre` and `genre::
 | `RecordingGenreAddedEvent` | `recording_id`, `genre_id`, `genre_name` |
 | `RecordingGenreRemovedEvent` | `recording_id`, `genre_id` |
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_genre/Published.toml) records a mainnet generation at `0x390574601f94f3c90d4989ff06ec9bb477ca12556fea7bda440c4b17dd154b1b` and a testnet generation at `0x3d4751aec7ece56e51f82a7d725b6ce47768f36a41beba475e2cca269e7cf732`. Mainnet postdates the last change to this module, `genre`, and the core pin, so it matches this source. Testnet predates them. Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and depends on `genre` by local path, so it accepts only `Genre` objects of the `genre` package it was published against. The README states no audit status. The 5 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x911133f859d24cde5a2d38ea0cf03a732262db4018961b17b78624f5d0659806/contracts) `0x911133f859d24cde5a2d38ea0cf03a732262db4018961b17b78624f5d0659806`
+- [Testnet](https://suiscan.xyz/testnet/object/0xa986ea5cb2ba11847980159c8e0d7de6edd20d19bd635808cd66b846c92e6b69/contracts) `0xa986ea5cb2ba11847980159c8e0d7de6edd20d19bd635808cd66b846c92e6b69`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_genre) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_genre/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_genre/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_genre/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_genre/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_genre/sources/recording_genre.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_genre/tests/recording_genre_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

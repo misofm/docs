@@ -1,6 +1,6 @@
 ---
 title: Party Group
-description: Record consent-based group membership between Parties, with each side writing its own half.
+description: Invite a Party to a group and track consent on both sides.
 ---
 
 `party_group` records which Parties belong to a band, collective, or other group. Each side writes its own half, so membership needs both Parties' consent. Read it over plain RPC.
@@ -131,10 +131,11 @@ Membership is direct and nonrecursive. It grants no capability over either Party
 
 `group_id` and `member_id` are Party IDs. `invite_id` is the invite object's ID. Added and removed events track the group's half. Joined and left events track the member's. Apply in transaction order.
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_group/Published.toml) records a mainnet publication at `0xce13403dddb989f83670c25b478b15af91ae974b3b896602b3b01c4510a0d8e5`. Recorded after the last source and manifest change, so it matches this source. The README mentions no audit. The package pins `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4). The 18 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x4b16d916a7f2afa06a044b9df48e870d7aabfdf24d039d40c4b72793eaf63717/contracts) `0x4b16d916a7f2afa06a044b9df48e870d7aabfdf24d039d40c4b72793eaf63717`
+- [Testnet](https://suiscan.xyz/testnet/object/0x89face039ec611ff77f5f41c3436b536ff2a91830919f2731ac0e4bc8ffe5097/contracts) `0x89face039ec611ff77f5f41c3436b536ff2a91830919f2731ac0e4bc8ffe5097`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_group) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_group/LICENSE.md). Core Party remains Apache-2.0. The docs' Apache license does not relicense the excerpts.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_group/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_group/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_group/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_group/sources/party_group.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_group/tests/party_group_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

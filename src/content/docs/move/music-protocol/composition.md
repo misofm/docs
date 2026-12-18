@@ -1,72 +1,59 @@
 ---
 title: Composition
-description: The underlying song as an object with its own identity, share type, and admin cap.
+description: Register a written work once and refer to it from multiple recordings.
 ---
 
-A composition is the underlying music and any lyrics, the work associated with publishing. It gives that work an identity independent of any [recording](/move/music-protocol/recording/).
+A composition identifies the underlying music and lyrics. A studio recording and a live version can both point to the same composition.
 
-In the [overview's example](/move/music-protocol/), “I Will Always Love You” is one composition. Dolly Parton's original and Whitney Houston's cover are separate masters of it. Both refer to the composition without sharing recording ownership, credits, or commercial terms.
-
-## One identity for the work
-
-`Composition<CompositionShare>` holds only an object ID. Its type parameter names the work's unique [share type](#composition-shares). Titles, writers, and lyrics stay outside the core: retitling or correcting a credit must not create a different work.
+For example, Dolly Parton and Whitney Houston recorded different performances of “I Will Always Love You.” A catalog can use one composition ID for the song and separate IDs for the masters.
 
 ```move
-public struct Composition<phantom CompositionShare> has key {
+public struct Composition has key {
     id: UID,
 }
 ```
 
-`phantom CompositionShare` ties the object to a share type without storing a balance.
-
-Within a package's registry, the composition ID derives from its share type, so the work and its shares have a verifiable association. A derived address predicts where the object belongs. Only the published object and its history show that it exists.
-
-## Composition Shares
-
-Each composition has a unique `CompositionShare` type and a fixed supply of **100,000,000 shares with six decimals**, held as `Coin<CompositionShare>` or `Balance<CompositionShare>`. Two compositions can share a name and symbol, but their types differ by package address, so their shares stay distinct.
-
-Constants:
+## Create the work
 
 ```move
-const SHARE_DECIMALS: u8 = 6;
-const SHARE_SYMBOL: vector<u8> = b"CSHARE";
-const SHARE_NAME: vector<u8> = b"Composition Share";
-const SHARE_SUPPLY: u64 = 100_000_000_000_000;
+public fun new(ctx: &mut TxContext): (Composition, CompositionAdminCap) {
+    let (composition, cap) = new_internal!(object::new(ctx));
+    emit(CompositionCreatedEvent {
+        composition_id: object::id(&composition),
+        composition_admin_cap_id: object::id(&cap),
+    });
+    (composition, cap)
+}
 ```
 
-At creation, core validates the currency, mints the full supply, and consumes the minting authority. The creator receives the initial balance. Allocations divide that supply and never mint more. Allocation agreements and custody belong to applications and extensions.
-
-Composition shares join a funded [royalty pool](/move/framework/royalty-pool/) through registered stakes. The recording link routes no recording royalties to them. A [recording revenue share](/move/framework/recording-revenue-share/) or other agreement does.
-
-## One composition, many recordings
-
-A composition keeps no list of its recordings. Each recording stores the composition's ID, so new studio versions, live takes, and covers refer to the work without changing it.
-
-The reference says which work was recorded, not that recording it was permitted. Permission comes from an agreement outside core. A [recording revenue share](/move/framework/recording-revenue-share/) is a voluntary payment to holders, not a copyright license.
-
-## Administration and shares
-
-`CompositionAdminCap` controls the extension surface: titles, credits, lyrics, and other data. It is a transferable bearer object, so custody decides who holds the authority.
-
-Mutable UID access requires the matching cap:
+Keep the `CompositionAdminCap`. Add a [title](/move/framework/composition-title/), [credits](/move/framework/composition-credits/) or [lyrics](/move/framework/composition-lyrics/) before or after calling `composition::share`. Each write checks the cap’s composition ID. A mismatch aborts with `EUnauthorized` (0).
 
 ```move
-public fun uid_mut<CompositionShare>(
-    self: &mut Composition<CompositionShare>,
-    _: &CompositionAdminCap<CompositionShare>,
-): &mut UID {
+public fun uid_mut(self: &mut Composition, cap: &CompositionAdminCap): &mut UID {
+    assert!(cap.composition_id == object::id(self), EUnauthorized);
     &mut self.id
 }
 ```
 
-The cap's type supplies the authorization. There is one composition per share type in the registry, and the cap's ID derives from the composition, so each composition has exactly one admin cap. Extensions attach typed dynamic fields through this UID. The admin also presents the cap to publish [revenue share terms](/move/framework/recording-revenue-share/) or create [royalty pools](/move/framework/royalty-pool/).
+## Composition shares
 
-Shares and the cap are independent: shares grant no admin capability, and the cap implies no shares. [Royalty pools](/move/framework/royalty-pool/) and other economic packages define payouts.
+The constructor returns only the work and its cap. When you need a split, call [Composition Share](/move/framework/composition-share/) once. Identify shares by their issuance ID. Credit roles and capability ownership don’t set a writer’s percentage.
 
-## A small core, richer extensions
+Register stakes with a [royalty pool](/move/framework/royalty-pool/) to receive payouts. For a master to contribute revenue to this work, arrange a [recording revenue share](/move/framework/recording-revenue-share/).
 
-`composition::new` emits `CompositionCreatedEvent` with the composition and admin cap IDs. The creating transaction calls `composition.share()` to share it. `share` takes no capability and emits nothing. Identity and share type stay fixed. Authorized [extensions](/move/framework/#composition-extensions) hold descriptive and economic data. Apply each extension's rules to its metadata and rights claims.
+## Verify creation
 
-Contract excerpts © Miso Labs, Inc., licensed under [Apache-2.0](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/LICENSE).
+Read the creation event from the successful transaction. Save the object and cap IDs separately.
 
-Source: [composition module](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/sources/composition.move) and [protocol design](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/README.md).
+```move
+public struct CompositionCreatedEvent has copy, drop {
+    composition_id: ID,
+    composition_admin_cap_id: ID,
+}
+```
+
+## Source
+
+[Move module](https://github.com/misofm/music-protocol/blob/824594399a0c0f7de15e96800bbcbbb3427be6d2/sources/composition.move) · [Tests](https://github.com/misofm/music-protocol/tree/824594399a0c0f7de15e96800bbcbbb3427be6d2/tests) · [Package IDs](/move/music-protocol/integrating/#check-package-ids)
+
+Excerpts from `misofm/music-protocol` at `824594399a0c0f7de15e96800bbcbbb3427be6d2`. © Miso Labs, Inc. [Apache-2.0](https://github.com/misofm/music-protocol/blob/824594399a0c0f7de15e96800bbcbbb3427be6d2/LICENSE).

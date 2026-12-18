@@ -30,9 +30,9 @@ The 32,768-byte limit applies to the stored compressed bytes, so malformed bytes
 ## Setting Lyrics
 
 ```move
-public fun set_lyrics<CompositionShare>(
-    composition: &mut Composition<CompositionShare>,
-    cap: &CompositionAdminCap<CompositionShare>,
+public fun set_lyrics(
+    composition: &mut Composition,
+    cap: &CompositionAdminCap,
     language: LanguageCode,
     lyrics: vector<u8>,
 ) {
@@ -52,7 +52,7 @@ public fun set_lyrics<CompositionShare>(
 }
 ```
 
-Size checks run before `uid_mut(cap)`, which accepts only the composition's own admin cap; another composition's cap does not type-check. A later call for the same language replaces the bytes. Bytes already stored neither write nor emit. Equality is on compressed bytes, so recompressing the same text at another level is a change. In one programmable transaction, build the language with `language_code::new` and pass it to `set_lyrics`.
+Size checks run before `uid_mut(cap)`, which accepts only the composition's own admin cap. Another composition’s cap aborts with `EUnauthorized`. A later call for the same language replaces the bytes. Bytes already stored neither write nor emit. Equality is on compressed bytes, so recompressing the same text at another level is a change. In one programmable transaction, build the language with `language_code::new` and pass it to `set_lyrics`.
 
 `clear_lyrics(composition, cap, language)` removes one language's entry after the cap check; clearing an absent entry is a silent no-op. **Clearing does not unpublish.** Each `CompositionLyricsSetEvent` carried the full compressed bytes, which stay readable in event history and earlier object versions. Attaching lyrics is the cap holder's claim. The contract does not check that the holder may publish the text, and the entry licenses nobody to reproduce it.
 
@@ -70,7 +70,7 @@ No entry means no lyrics supplied, not instrumental. Instrumental status and lyr
 | `set_lyrics` with an empty payload | Aborts with `EEmptyLyrics` (1), before the cap is checked. |
 | `set_lyrics` with more than 32,768 bytes | Aborts with `ELyricsTooLong` (2), before the cap is checked. |
 | A code that is not ISO 639-1 | `language_code::new` aborts with `EInvalidLanguageCode`. |
-| A cap for a different composition | Does not type-check: the cap's share type must match the composition's. |
+| A cap for a different composition | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 
 ## Events
 
@@ -81,10 +81,11 @@ No entry means no lyrics supplied, not instrumental. Instrumental status and lyr
 
 A set event for a full 32,768-byte payload is 32,806 bytes, under Sui's 250 KiB per-event limit, so indexers never need to read the dynamic field.
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_lyrics/Published.toml) records a mainnet generation, `published-at = "0x92bca50b33f53b4ff4321e2bebe0df2dfdc25600b79a82fa61833c158905db0f"`, recorded after the last source change, so it matches this page. The testnet entry, `published-at = "0x9d4bd69f62c9744ec5ef9bba8a57a003b0ae79b4b00ab7e941b9ecb2ee5e6274"`, is an earlier generation that predates this source. No audit statement in the README. `Move.toml` pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and `language_code` at `0b317ca1e9122c75440e4d2c801079feb4b7a366`. The 12 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x1fbbc27a82fbf4122bb371cb060e8bb4a86c5c80d2ae49cd40f385ea6ec4c590/contracts) `0x1fbbc27a82fbf4122bb371cb060e8bb4a86c5c80d2ae49cd40f385ea6ec4c590`
+- [Testnet](https://suiscan.xyz/testnet/object/0x9d93a6ce2e6d25b4b3f6212d144eb82ce5258969792ca669f55a3f131d4b06ca/contracts) `0x9d93a6ce2e6d25b4b3f6212d144eb82ce5258969792ca669f55a3f131d4b06ca`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_lyrics) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_lyrics/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/composition_lyrics/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/composition_lyrics/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_lyrics/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_lyrics/sources/composition_lyrics.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_lyrics/tests/composition_lyrics_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

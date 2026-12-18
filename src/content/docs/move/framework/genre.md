@@ -1,6 +1,6 @@
 ---
 title: Genre
-description: A shared genre vocabulary of frozen objects whose IDs derive from their names.
+description: Create and look up genres by name.
 ---
 
 `genre` is the shared vocabulary behind the recording, release, and party genre tags. Each `Genre` is a frozen object whose ID derives from its name.
@@ -85,10 +85,11 @@ Each extension takes a `&Genre` to add a tag, proving it against the vocabulary 
 
 These events rebuild the vocabulary. `init` shares the `GenreRegistry` at publish and emits no event; take its ID from the publish transaction's effects.
 
-## Deployment
+## Package IDs
 
-Depends only on the Sui framework, not the core protocol. [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/genre/Published.toml) records a mainnet generation at `published-at = "0xfa21fae0a05165943e5a4b466e84b34d7a8ea6d1b29c86d1185675e793a34363"`, postdating the last source change, so it matches this source. The testnet generation, `published-at = "0xeda153873304f89c694ff97bc3fa81f07895f68c94a588fd49196f741793016f"`, predates it: `new` froze the genre itself and returned nothing, so check that API before using the create, tag, and freeze sequence above. Each generation has its own `GenreRegistry`, so one name derives a different ID in each. A genre extension accepts only `Genre` objects of the `genre` package it links. The README states no audit status. The 16 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xb9b00e0f9fb43a612ad0e2ed64debd9b24ccd7b4eae14d3e26d2d19acf1ea2b7/contracts) `0xb9b00e0f9fb43a612ad0e2ed64debd9b24ccd7b4eae14d3e26d2d19acf1ea2b7`
+- [Testnet](https://suiscan.xyz/testnet/object/0xc29153eabb35e86341b7524051b68e9f6636a0df63ec1556ef84ed4d2eb313b6/contracts) `0xc29153eabb35e86341b7524051b68e9f6636a0df63ec1556ef84ed4d2eb313b6`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/genre) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/genre/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/genre/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/genre/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/genre/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/genre/sources/genre.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/genre/tests/genre_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

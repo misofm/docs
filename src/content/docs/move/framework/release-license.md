@@ -1,176 +1,87 @@
 ---
 title: Release License
-description: Record each recording admin's authorization of a release and split its revenue across the track recording pools.
+description: Collect every recording admin’s consent and route revenue by track.
 ---
 
-`release_license` records each recording admin's authorization of a release, fixes its revenue splits, and forwards its revenue to each track's recording pool. Use it to sell or distribute a release.
+One license belongs to one [Release](/move/music-protocol/release/). It records the split vector that recording admins approve. The [Pressing](/move/framework/record/) separately controls which methods can issue copies.
 
-## Why a Release Needs a License
+## Collect approvals
 
-A core `Release` is an ordered list of recording IDs. At the pinned core revision ([`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c)), creating one needs no permission from the recordings' admins, and the Release stores nothing else. Whether they agreed, and how revenue divides among tracks, live here. See [Release](/move/music-protocol/release/#authorization-lives-in-a-release-license) for why.
+1. The release admin calls `new` with one BPS value per track, in playback order. The values must total 10,000. Keep the returned license in the transaction for immediate approvals, or call `share` for other admins to use.
+2. Each recording admin calls `authorize` with their recording, matching cap, release and the **whole** expected split vector. A stale vector fails with `ESplitsChanged`.
+3. While the license is incomplete, a recording admin can `revoke` their approval. The release admin can change splits only when the count is zero.
+4. The last approval makes the license permanent. Verify `is_authorized` before issuing a Record. A single-track release reaches this state on its first approval.
 
-Take a three-track release with Whitney Houston's "I Will Always Love You" first. Its release admin creates the license with one split per track. Each track's recording admin authorizes the release on their own recording.
+## Follow a payment
 
-```move
-public struct ReleaseLicense has key {
-    id: UID,
-    state: ReleaseLicenseState,
-    release_id: ID,
-    splits: vector<BPS>,
-}
+For two tracks split 6,000 and 4,000 BPS, forwarding 101 base units sends 60 and 40 to the recording pool addresses. The last unit stays at the license address. Each amount is rounded down independently. Zero amounts are skipped.
 
-public enum ReleaseLicenseState has copy, drop, store {
-    Authorizing { authorized_recording_count: u8 },
-    Authorized,
-}
-```
+`forward` accepts revenue in any license state. `receive_and_forward` handles supplied coins. `redeem_and_forward` handles the settled address balance, including earlier rounding remainders. It returns zero on a repeated pass in the same millisecond for a currency or if the snapshot can’t pay every positive split at least one unit. [Settle each recording pool](/move/framework/royalty-pool/#settle-and-claim) to credit stakes.
 
-The license derives from the Release: at most one per release, at `derive_address(release)`. `has_license(release)` checks existence. `splits` has one basis-point value per track, in track-list order, totalling exactly 10,000. A zero split pays that track nothing. The license is never removed, because its address also collects the release's money.
+## Decide whom to trust
 
-## Authorization
+Recording admins approve the release and splits. A pressing admin can later enable complimentary copies or a custom method that collects payments elsewhere. Only funds sent through this license follow its splits. Review the pressing’s authorized methods before relying on sale revenue.
 
-The release admin calls `new(release, cap, splits)`, which returns the license unshared, `Authorizing` with count 0. The same transaction can authorize tracks the sender's caps control before `share`. Each recording admin then calls `authorize` (excerpt; the rest emits `ReleaseAuthorizationGrantedEvent` and raises the count):
+## Forward received coins
 
 ```move
-public fun authorize<RecordingShare>(
-    self: &mut ReleaseLicense,
-    recording: &mut Recording<RecordingShare>,
-    cap: &RecordingAdminCap<RecordingShare>,
-    release: &Release,
-    splits: vector<BPS>,
-) {
-    let uid = recording.uid_mut(cap);
-    let release_id = self.release_id;
-    assert!(object::id(release) == release_id, EWrongRelease);
-    assert!(self.splits == splits, ESplitsChanged);
-    let recording_id = uid.to_inner();
-    assert!(release.recording_ids().contains(&recording_id), ERecordingNotFound);
-    let key = ReleaseAuthorizationKey(release_id);
-    assert!(!df::exists(uid, key), ERecordingAlreadyAuthorized);
-    df::add(uid, key, true);
-```
-
-Design choices:
-
-- **Authorization lives on the recording.** `uid_mut(cap)` requires that recording's admin cap, and the `ReleaseAuthorizationKey(release_id)` field sits on the recording. Check `has_release_authorization(recording, release_id)` to see whether a recording authorized a release.
-- **The recording admin authorizes the splits they saw.** If the release admin changed them since, `authorize` aborts with `ESplitsChanged`.
-- **Each track authorizes once.** Only this module writes the key, so the count is exact. `miso_music::release::new` rejects a track list naming a recording twice, so the track count equals the distinct recordings. When the count reaches the track count, the license becomes `Authorized` and emits `ReleaseLicenseAuthorizedEvent`.
-
-Either side can back out until someone relies on them:
-
-- The release admin can `set_splits` until the first recording authorizes.
-- A recording admin can `revoke` while the license is `Authorizing`, removing the field from their recording and reclaiming its storage.
-- Once every track has authorized, the license is `Authorized` permanently and no recording can revoke. This protects the release admin and the fans who bought it.
-- If every authorizing recording revokes, the count returns to 0 and splits can change again.
-
-`is_authorized(license)` reads the state. `authorized_recording_count(license)` returns the count, or the track count once `Authorized`. Core caps a release at 255 tracks.
-
-## Forwarding Revenue
-
-Start of `forward` (excerpt; the rest emits `ReleaseRevenueForwardedEvent` and sends any remainder to the license's address):
-
-```move
-public fun forward<Currency>(
-    self: &ReleaseLicense,
-    release: &Release,
-    mut revenue: Balance<Currency>,
-) {
-    assert!(object::id(release) == self.release_id, EWrongRelease);
-    if (revenue.value() == 0) return revenue.destroy_zero();
-    let pool_addresses = royalty_pool::derive_release_recording_pool_addresses<Currency>(release);
-    let total_value = revenue.value();
-    let values = vector::tabulate!(pool_addresses.length(), |i| {
-        let value = self.splits[i].apply(total_value);
-        if (value > 0) {
-            revenue.split(value).send_funds(pool_addresses[i])
-        };
-        value
-    });
-```
-
-Track `i` receives `revenue × splits[i] ÷ 10,000`, rounded down and computed in `u128` by [`bps`](https://github.com/unconfirmedlabs/bps), at the canonical address of that recording's [royalty pool](/move/framework/royalty-pool/) in the same currency. A track whose amount rounds to zero is skipped. Funds wait at the pool address until the pool exists and has registered stakes; `royalty_pool::settle` folds them in. Rounding remainders go to the license's own address.
-
-**Payment does not depend on authorization.** `forward` pays every track in any state, so money owed under the license always reaches the recordings. Whether a release may be *sold* is the distributor's check: [`record_sale`](/move/framework/record-sale/) refuses to sell unless `is_authorized` is true.
-
-`forward` reads the license and release immutably, so a sale can pass payment straight to it and concurrent sales don't contend. `redeem_and_forward`, `receive_and_forward`, `authorize`, and `revoke` take the license mutably and are sequenced with sales.
-
-## Collecting at the License's Address
-
-Payers that can't call `forward`, such as a wallet or payout service, send to `derive_address(release)`. Every forward's rounding remainder lands there too. Anyone can pay it out by the splits: `receive_and_forward(license, release, coins)` for coin objects sent there, `redeem_and_forward(license, release, root, clock)` for accumulator funds. Each returns the value forwarded, re-splits earlier remainders, and leaves fewer units than there are tracks. Between passes, deposits and remainders accumulate at the address.
-
-```move
-public fun redeem_and_forward<Currency>(
+public fun receive_and_forward<Currency>(
     self: &mut ReleaseLicense,
     release: &Release,
-    root: &AccumulatorRoot,
-    clock: &Clock,
+    coins: vector<Receiving<Coin<Currency>>>,
 ): u64 {
     assert!(object::id(release) == self.release_id, EWrongRelease);
-    let now = clock.timestamp_ms();
-    let key = ReleaseLicenseRedeemedAtKey<Currency>();
-    if (df::exists(&self.id, key)) {
-        let redeemed_at_ms = df::borrow_mut(&mut self.id, key);
-        if (*redeemed_at_ms == now) return 0;
-        *redeemed_at_ms = now;
-    } else {
-        df::add(&mut self.id, key, now);
-    };
-    let value = hikida::settled_balance_value<Currency>(&self.id, root);
-    if (self.splits.all!(|split| (*split).apply(value) == 0)) return 0;
-    let revenue = hikida::redeem_balance<Currency>(&mut self.id, value);
+    let revenue = hikida::receive_coins_as_balance(&mut self.id, coins);
+    let value = revenue.value();
     forward(self, release, revenue);
     value
 }
 ```
 
-Only the settlement system transaction writes the settled snapshot, so it is constant for every transaction in a commit. Like `royalty_pool::settle`, `redeem_and_forward` therefore redeems at most once per currency per clock millisecond:
+## Move reference
 
-- **A stamp per currency.** The dynamic field `ReleaseLicenseRedeemedAtKey<Currency>()` holds the last call's time. A second call for the same `Currency` in the same transaction, or from another cranker in the same millisecond, returns 0 instead of withdrawing twice. One transaction can still redeem one currency, then another.
-- **A snapshot too small to pay any track stays put.** The function returns 0 without redeeming and the funds wait for more. The stamp is still written, so a second call in the same millisecond also returns 0.
-- **Zero revenue sends and emits nothing.** This covers `forward` with an empty balance, `redeem_and_forward` on an empty snapshot, and an empty `receive_and_forward`.
+### `release_license::release_license`
 
-`receive_and_forward` has no stamp: each coin can be received once.
-
-## Failure Cases
-
-| Situation | Result |
+| Call | Returns |
 | --- | --- |
-| A second license for the same release | `new`: `derived_object::EObjectAlreadyExists` |
-| A `ReleaseAdminCap` for another release | `new`: `miso_music::release::EUnauthorized` (0) |
-| Not exactly one split per track | `new`, `set_splits`: `EWrongSplitCount` (0) |
-| Splits that don't total 10,000 | `new`, `set_splits`: `ESplitNotFull` (1) |
-| A release other than the license's | `forward`, `redeem_and_forward`, `receive_and_forward`, `authorize`: `EWrongRelease` (2) |
-| A recording not on the track list | `authorize`: `ERecordingNotFound` (3) |
-| Revoking without an authorization | `revoke`: `EAuthorizationNotFound` (4) |
-| Revoking after the license is `Authorized` | `revoke`: `ELicenseAlreadyAuthorized` (5) |
-| `set_splits` after any recording has authorized | `ESplitsLocked` (6) |
-| `set_splits` with another release's cap | `EUnauthorized` (7) |
-| Authorizing twice | `authorize`: `ERecordingAlreadyAuthorized` (8) |
-| Splits that differ from the license's | `authorize`: `ESplitsChanged` (9) |
-
-`new` checks the splits before the cap. `authorize` and `revoke` take the recording cap through the core Recording's `uid_mut`, which binds the cap to the recording by its `RecordingShare` type, not a runtime check. Core allows one Recording per share type. `set_splits` with the current splits changes nothing and emits no event.
-
-## Events
+| `share(self: ReleaseLicense)` | `()` |
+| `forward<Currency>(self: &ReleaseLicense, release: &Release, mut revenue: Balance<Currency>)` | `()` |
+| `redeem_and_forward<Currency>(self: &mut ReleaseLicense, release: &Release, root: &AccumulatorRoot)` | `u64` |
+| `receive_and_forward<Currency>(self: &mut ReleaseLicense, release: &Release, coins: vector<Receiving<Coin<Currency>>>)` | `u64` |
+| `release_id(self: &ReleaseLicense)` | `ID` |
+| `splits(self: &ReleaseLicense)` | `&vector<BPS>` |
+| `is_authorized(self: &ReleaseLicense)` | `bool` |
+| `authorized_recording_count(self: &ReleaseLicense)` | `u8` |
+| `has_license(release: &Release)` | `bool` |
+| `derive_address(release: &Release)` | `address` |
+| `has_release_authorization(recording: &Recording, release_id: ID)` | `bool` |
+| `has_any_release_authorization(recording: &Recording)` | `bool` |
+| `release_authorization_count(recording: &Recording)` | `u64` |
+| `new(release: &mut Release, cap: &ReleaseAdminCap, splits: vector<BPS>)` | `ReleaseLicense` |
+| `set_splits(self: &mut ReleaseLicense, cap: &ReleaseAdminCap, splits: vector<BPS>)` | `()` |
+| `authorize(self: &mut ReleaseLicense, recording: &mut Recording, cap: &RecordingAdminCap, release: &Release, splits: vector<BPS>)` | `()` |
+| `revoke(self: &mut ReleaseLicense, recording: &mut Recording, cap: &RecordingAdminCap)` | `()` |
 
 | Event | Fields |
 | --- | --- |
-| `ReleaseLicenseCreatedEvent` | `release_id`, `license_id`, `splits_bps` (each split as its `u16` basis points) |
-| `ReleaseLicenseSplitsSetEvent` | `release_id`, `license_id`, `splits_bps` |
-| `ReleaseAuthorizationGrantedEvent` | `recording_id`, `release_id`, `license_id`, `splits_bps` (the splits the recording agreed to), `authorized_recording_count` (the count after the grant) |
-| `ReleaseLicenseAuthorizedEvent` | `release_id`, `license_id`; once, when the last track authorizes |
-| `ReleaseAuthorizationRevokedEvent` | `recording_id`, `release_id`, `license_id`, `authorized_recording_count` (the count after the revocation) |
-| `ReleaseRevenueForwardedEvent<Currency>` | `release_id`, `license_id`, `values` (what each track received), `remainder` (what went back to the license's address); only when some track receives funds |
+| `ReleaseLicenseCreatedEvent` | `release_id: ID, license_id: ID, splits_bps: vector<u16>` |
+| `ReleaseLicenseSplitsSetEvent` | `release_id: ID, license_id: ID, splits_bps: vector<u16>` |
+| `ReleaseAuthorizationGrantedEvent` | `recording_id: ID, release_id: ID, license_id: ID, splits_bps: vector<u16>, authorized_recording_count: u8` |
+| `ReleaseLicenseAuthorizedEvent` | `release_id: ID, license_id: ID` |
+| `ReleaseAuthorizationRevokedEvent` | `recording_id: ID, release_id: ID, license_id: ID, authorized_recording_count: u8` |
+| `ReleaseRevenueForwardedEvent<phantom Currency>` | `release_id: ID, license_id: ID, values: vector<u64>, remainder: u64` |
 
-Every event carries `license_id`, and authorization events carry the resulting count, so an indexer can rebuild license state from events alone.
+**Abort codes**
 
-## Deployment
+`0` EWrongSplitCount · `1` ESplitNotFull · `2` EWrongRelease · `3` ERecordingNotFound · `4` EAuthorizationNotFound · `5` ELicenseAlreadyAuthorized · `6` ESplitsLocked · `7` EUnauthorized · `8` ERecordingAlreadyAuthorized · `9` ESplitsChanged
 
-Pins `miso_music` at `bc547c79`, `bps` at `4ca1972a`, and `hikida` at `e245b09f`. `royalty_pool` is a local-path dependency. [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_license/Published.toml) records one generation:
+## Package IDs
 
-- **Mainnet** `published-at = "0x767a4ccea4c995b84124dd971e6bbc322db141cfe0d2fb4fcd8b36a6b1a707be"`, recorded after the last source and dependency-pin change, so it matches this source. Later commits changed only its README. `royalty_pool`'s mainnet generation was recorded before it, after that package's last source change.
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x3bcd064395b62c813290bca771571191b97622abc218f9f1ea0bf5bf9369fc03/contracts) `0x3bcd064395b62c813290bca771571191b97622abc218f9f1ea0bf5bf9369fc03`
+- [Testnet](https://suiscan.xyz/testnet/object/0x4703fbe455f7b8f834070e4a7795fd122b02190dfb97add232d331ce00b6bb81/contracts) `0x4703fbe455f7b8f834070e4a7795fd122b02190dfb97add232d331ce00b6bb81`
 
-No testnet generation is recorded. The README states no third-party audit and points to formal verification evidence in [`misofm/audits`](https://github.com/misofm/audits). The 50 unit tests pass locally. The test VM does not settle accumulators, so tests check amounts through the forwarded event, up to a 255-track release. Funds arriving at pool addresses, a funded `redeem_and_forward`, and gas at 255 tracks need an end-to-end test on a Sui network. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+[Check network compatibility](/move/framework/#compatibility-and-deployments)
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_license) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_license/LICENSE.md). The docs' Apache license does not relicense them.
+The source revision below is local. Use the network links above to inspect the published modules.
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_license/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_license/sources/release_license.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_license/tests/release_license_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `68c23bbba380b372d2a7088d5ef59fe90fd472f2`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

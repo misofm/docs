@@ -6,7 +6,7 @@ const docsDir = join(root, 'src/content/docs');
 const distDir = join(root, 'dist');
 const llms = readFileSync(join(distDir, 'llms.txt'), 'utf8');
 
-if (!llms.startsWith('# Miso Music Protocol\n\n> ')) {
+if (!llms.startsWith('# Miso Docs\n\n> ')) {
   throw new Error('llms.txt must start with a title and summary blockquote');
 }
 

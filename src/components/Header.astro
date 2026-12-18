@@ -51,12 +51,12 @@ const resolveSectionHref = (href: string): string =>
       <slot name="brand">
         <a href={homeHref} class="flex shrink-0 items-center text-foreground transition-opacity hover:opacity-70">
           <Logo class="h-5 w-8 shrink-0" />
-          <span class="sr-only">{config.title}</span>
+          <span class="ms-2 text-sm font-semibold tracking-tight">{config.title} Docs</span>
         </a>
       </slot>
 
       {showSections && (
-        <nav aria-label="Sections" class="hidden md:flex items-center gap-1 ms-4 ps-4 border-s border-border h-6 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav aria-label="Sections" class="hidden md:flex items-center gap-1 ms-4 ps-4 border-s border-border h-6 min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {sections.map((section) => (
             <a
               href={resolveSectionHref(section.href)}
@@ -119,7 +119,7 @@ const resolveSectionHref = (href: string): string =>
     </div>
   </div>
   {showSections && (
-    <nav aria-label="Sections" data-nb-header-tabs class="md:hidden flex items-center gap-1 h-10 px-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label="Sections" data-nb-header-tabs class="md:hidden flex items-center gap-1 h-10 px-4 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {sections.map((section) => (
         <a
           href={resolveSectionHref(section.href)}

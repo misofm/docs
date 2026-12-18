@@ -1,6 +1,6 @@
 ---
 title: Composition Title
-description: Store a composition's preferred title as one bounded string, set only by its admin.
+description: Set the title of a written work.
 ---
 
 `composition_title` stores a composition's preferred title so every application shows the same name. Only the composition admin can set or clear it.
@@ -22,11 +22,7 @@ Recordings have no title. Display a recording as its composition's title, via `c
 Only the admin cap holder can write:
 
 ```move
-public fun set_title<CompositionShare>(
-    composition: &mut Composition<CompositionShare>,
-    cap: &CompositionAdminCap<CompositionShare>,
-    title: String,
-) {
+public fun set_title(composition: &mut Composition, cap: &CompositionAdminCap, title: String) {
     let bytes = title.as_bytes();
     assert!(!bytes.is_empty(), EEmptyTitle);
     assert!(bytes.length() <= MAX_TITLE_LENGTH, ETitleTooLong);
@@ -44,7 +40,7 @@ public fun set_title<CompositionShare>(
 ```
 
 - **The value is checked before the cap.** An empty title or one over 300 bytes aborts with any cap. The bound counts bytes, so multi-byte scripts fit fewer characters.
-- **Authorization is the core's.** `uid_mut(cap)` accepts only the `CompositionAdminCap` of the same share type. The package adds no policy.
+- **Authorization is the core's.** `uid_mut(cap)` checks the capability against the work’s ID.
 - **Only a change emits.** Setting the stored title writes and emits nothing. The first set always emits.
 
 Set a title in the creating transaction, after `composition::new` and before `share`, or later to correct it. `clear_title(composition, cap)` checks the cap first. Clearing when no title exists is an authorized no-op that emits nothing.
@@ -62,7 +58,7 @@ The title is the cap holder's claim. It proves no rights in the work. Transferri
 | Reading `title` with no title attached | Aborts with `ENoTitle` (0). |
 | `set_title` with an empty string | Aborts with `EEmptyTitle` (1), before the cap is checked. |
 | `set_title` with more than 300 bytes | Aborts with `ETitleTooLong` (2), before the cap is checked. |
-| A cap for a different composition | Does not type-check: the cap's share type must match the composition's. |
+| A cap for a different composition | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 
 ## Events
 
@@ -73,10 +69,11 @@ The title is the cap holder's claim. It proves no rights in the work. Transferri
 
 These events rebuild every title. The payload omits the sender and admin cap ID.
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_title/Published.toml) records one mainnet generation, `published-at = "0x721d599ee97ec61c863b7b28afcf855eee423ea76d2bd0f1fc6326d3cc41664c"`, postdating the last source change, so this page describes it. No testnet generation. The README makes no audit statement. `Move.toml` pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). The 24 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x70456695676c1c8b47481e253ca3d040030565d8062f257115c67a7d440d1c7c/contracts) `0x70456695676c1c8b47481e253ca3d040030565d8062f257115c67a7d440d1c7c`
+- [Testnet](https://suiscan.xyz/testnet/object/0xad531ffb69240ba50409239ce2fcb1af379539110e8ba0d37ee5b02fd4acae2d/contracts) `0xad531ffb69240ba50409239ce2fcb1af379539110e8ba0d37ee5b02fd4acae2d`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_title) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_title/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/composition_title/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/composition_title/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_title/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_title/sources/composition_title.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_title/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

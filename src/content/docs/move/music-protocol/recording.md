@@ -1,70 +1,58 @@
 ---
 title: Recording
-description: A master as an object with its own identity and share type, permanently linked to its composition.
+description: Connect a master to its composition and manage its audio and credits.
 ---
 
-A recording is one fixed performance and production of a [composition](/move/music-protocol/composition/): a master. A studio version, a live take, and a cover are each a distinct recording of the same song.
-
-In the [overview's example](/move/music-protocol/), Dolly Parton's and Whitney Houston's recordings of “I Will Always Love You” have separate recording IDs and share types. Both point to the same composition.
-
-## A permanent composition relationship
-
-`Recording<RecordingShare>` holds its object ID and an immutable `composition_id`. A published recording cannot be redirected to another composition.
+Each recording links to one existing composition. Register a new recording for another performance or mix that needs its own ownership or licensing history.
 
 ```move
-public struct Recording<phantom RecordingShare> has key {
+public struct Recording has key {
     id: UID,
     composition_id: ID,
 }
 ```
 
-`RecordingShare` is this master's share type. `composition_id` points to the composition object.
+## Create the recording
 
-The link lives on the recording, not in a mutable list on the composition. `recording::new` takes a reference to the composition, so a recording can only point to an existing composition. It does not take the composition's admin capability, so adding a recording neither changes the composition nor needs its admin. Core is permissionless: an application that needs recording authorization must rely on an agreement it recognizes. A [recording revenue share](/move/framework/recording-revenue-share/) shares revenue with the composition and is not a copyright license.
-
-## Recording Shares
-
-Each master has a unique `RecordingShare` type with **100,000,000 shares and six decimals**, held as `Coin<RecordingShare>` or `Balance<RecordingShare>`. Recordings of one composition have separate share types, so ownership and allocations can differ.
-
-Constants:
+Pass a reference to the [composition](/move/music-protocol/composition/). Its admin cap isn’t required. The stored composition ID is permanent. Check the song before signing.
 
 ```move
-const SHARE_DECIMALS: u8 = 6;
-const SHARE_SYMBOL: vector<u8> = b"RSHARE";
-const SHARE_NAME: vector<u8> = b"Recording Share";
-const SHARE_SUPPLY: u64 = 100_000_000_000_000;
+public fun new(composition: &Composition, ctx: &mut TxContext): (Recording, RecordingAdminCap) {
+    let composition_id = object::id(composition);
+    let (recording, cap) = new_internal!(object::new(ctx), composition_id);
+    emit(RecordingCreatedEvent {
+        recording_id: object::id(&recording),
+        recording_admin_cap_id: object::id(&cap),
+        composition_id,
+    });
+    (recording, cap)
+}
 ```
 
-Core validates the currency and fixes the full supply at creation. The creator receives the initial balance. Applications and extensions decide allocations. Shares alone pay no royalties: a revenue source must fund the [royalty pool](/move/framework/royalty-pool/), and the holder must register a stake there.
+Keep the `RecordingAdminCap` and call `recording::share`. Use the cap for [credits](/move/framework/recording-credits/), [masters](/move/framework/recording-master/) and [license approvals](/move/framework/release-license/). Passing another recording’s cap to `uid_mut` aborts with `EUnauthorized` (0).
 
-## Independent ownership and administration
+## Recording shares
 
-Recording and composition shares are distinct [fixed-supply types](#recording-shares), one per economic interest. Linking the objects routes no recording royalties to composition holders.
+Use [Recording Share](/move/framework/recording-share/) to issue shares for this master. Its issuance is independent of the song’s. A recording’s link to a composition creates no automatic payment obligation. Use [Recording Revenue Share](/move/framework/recording-revenue-share/) to allocate part of this issuance to the composition.
 
-`RecordingAdminCap` is separate from shares. Its ID derives from the recording, so each recording has exactly one. It authorizes extension writes and is what the recording side presents to Framework licenses: to [share revenue](/move/framework/recording-revenue-share/) with the composition, or to [authorize a release](/move/framework/release-license/#authorization). Shares alone grant none of these powers.
+## Include the master in a release
 
-## One recording, multiple releases
+A release coordinator can [list this recording](/move/music-protocol/release/) by reference. The recording admin must separately approve the release and its full split vector before the framework can issue Records.
 
-A recording keeps one ID across a single, an album, and a later compilation. Releases refer to the master and never copy it.
+## Verify creation
 
-[Anyone can create a release](/move/music-protocol/release/#who-can-create-a-release) of shared recordings, with no recording admin check. The Framework's [`release_license`](/move/framework/release-license/) records on the recording whether the admin approved a release, with that release's revenue splits. Authorizing one release does not authorize another.
-
-## Audio and metadata live in extensions
-
-Core holds no audio, artist credits, or license terms. [Extension packages](/move/framework/#recording-extensions) attach them under the recording admin's authority and can evolve without changing identity or the composition link.
-
-`recording::new` emits the recording, admin cap, and composition IDs together, so indexers get the core relationship directly. The creating transaction then calls `recording.share()`, which takes no capability and emits nothing.
+Read the creation event from the successful transaction. Save the object and cap IDs separately.
 
 ```move
-public struct RecordingCreatedEvent<phantom RecordingShare> has copy, drop {
+public struct RecordingCreatedEvent has copy, drop {
     recording_id: ID,
     recording_admin_cap_id: ID,
     composition_id: ID,
 }
 ```
 
-Metadata and economic packages have their own state and events.
+## Source
 
-Contract excerpts © Miso Labs, Inc., licensed under [Apache-2.0](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/LICENSE).
+[Move module](https://github.com/misofm/music-protocol/blob/824594399a0c0f7de15e96800bbcbbb3427be6d2/sources/recording.move) · [Tests](https://github.com/misofm/music-protocol/tree/824594399a0c0f7de15e96800bbcbbb3427be6d2/tests) · [Package IDs](/move/music-protocol/integrating/#check-package-ids)
 
-Source: [recording module](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/sources/recording.move) and [protocol design](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/README.md).
+Excerpts from `misofm/music-protocol` at `824594399a0c0f7de15e96800bbcbbb3427be6d2`. © Miso Labs, Inc. [Apache-2.0](https://github.com/misofm/music-protocol/blob/824594399a0c0f7de15e96800bbcbbb3427be6d2/LICENSE).
