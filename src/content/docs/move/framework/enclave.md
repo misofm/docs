@@ -1,31 +1,21 @@
 ---
 title: Enclave
-description: One trusted AWS Nitro enclave image per App, with attestation-based key registration and on-chain signature checks.
+description: Register an attested signing key under an application’s image policy.
 ---
 
-Trust output signed by an AWS Nitro enclave. `enclave` records which image an App trusts, lets anyone register a running enclave's key from its attestation document, verifies signatures, and retires every old key when the PCRs change.
+One shared `EnclavePolicy<App>` specifies the trusted AWS Nitro image for an application. Audio verification and transcoding use separate policies. Keep the matching admin capability with the policy operator.
 
-It is a library, the on-chain half of [nautilus-rust](https://github.com/unconfirmedlabs/nautilus-rust), and works with any [Nautilus](https://github.com/MystenLabs/nautilus) enclave through Sui's native `NitroAttestationDocument`. Unlike the rest of `misofm/framework`, it is Apache-2.0.
+## Register a key
 
-## One Policy per App
+Compare PCR0, PCR1, and PCR2 with the expected 48-byte measurements before trusting an image. Call `register` with a Nitro attestation document for a 32-byte Ed25519 key. The document can be at most 600,000 ms old or 60,000 ms ahead of the chain clock. Retry with a fresh document if it falls outside that window.
 
-Example: [Audio Verifier](/move/framework/audio-verifier/). Its enclave decodes FLAC, measures the audio, and signs the facts. Sui cannot rerun that, so `audio_verifier` trusts enclave keys through one `EnclavePolicy<AUDIO_VERIFIER>`, created in `init`:
+Use `verify_signature` with the application’s intent and typed payload. Check the policy version as well as the key’s registration when diagnosing a rejected signature.
 
-```move
-public struct EnclavePolicy<phantom App: drop> has key {
-    id: UID,
-    pcrs: Pcrs,
-    version: u64,
-}
+## Rotate the image
 
-public struct EnclavePolicyAdminCap<phantom App: drop> has key, store {
-    id: UID,
-}
+The admin updates the measurements with `set_pcrs`. After the policy version changes, register keys against the current version and remove stale entries with `remove_stale`. Revoke a compromised key with `revoke`. A revoked key cannot register again. A [master access grant](/move/framework/recording-master-access/) pinned to the previous image needs a new approval.
 
-public struct Pcrs(vector<u8>, vector<u8>, vector<u8>) has copy, drop, store;
-```
-
-The policy holds the trusted image's PCR0, PCR1, PCR2 and a `version` counting PCR changes. The App type parameter keeps each App's keys separate. The policy is `key` only, so it cannot be wrapped or transferred and `share` is the only way to keep it. The admin cap is `key + store` and can move to any custody, such as a multisig.
+## Initialize the image policy
 
 ```move
 public fun new<App: drop>(
@@ -37,238 +27,46 @@ public fun new<App: drop>(
 }
 ```
 
-`new` requires the App's one-time witness, so it runs once, in `init`: one policy per App. The private `create` builds the policy with empty PCRs at version 0, claims the cap as a derived object of the policy, and emits `EnclavePolicyCreatedEvent`. `init` then shares the policy and sends the cap to an address. The [Audio Verifier](/move/framework/audio-verifier/#two-witnesses) sends it to the publisher. The README's example sends it to a fixed admin address and warns that a cap sent to an ephemeral publishing signer is lost, so the PCRs can never be set.
+## Move reference
 
-A consuming function must name its own policy type, as `verify_audio` takes `EnclavePolicy<AUDIO_VERIFIER>`. A generic `EnclavePolicy<T>` would accept a key registered for any other App.
+### `enclave::enclave`
 
-## Setting the PCRs
-
-PCRs exist only after the image is built, which is after publishing. The policy starts unset, and nothing registers until the cap holder calls `set_pcrs`:
-
-```move
-public fun set_pcrs<App: drop>(
-    self: &mut EnclavePolicy<App>,
-    cap: &EnclavePolicyAdminCap<App>,
-    pcr0: vector<u8>,
-    pcr1: vector<u8>,
-    pcr2: vector<u8>,
-) {
-    self.authorize(cap);
-    assert_valid_pcr(&pcr0);
-    assert_valid_pcr(&pcr1);
-    assert_valid_pcr(&pcr2);
-    let pcrs = Pcrs(pcr0, pcr1, pcr2);
-    assert!(pcrs != self.pcrs, ESamePcrs);
-    self.version = self.version + 1;
-    self.pcrs = pcrs;
-    emit(EnclavePolicyPcrsSetEvent<App> {
-        policy_id: object::id(self),
-        version: self.version,
-        pcr0,
-        pcr1,
-        pcr2,
-    });
-}
-```
-
-`set_pcrs` checks the cap first, then each PCR:
-
-```move
-fun assert_valid_pcr(pcr: &vector<u8>) {
-    assert!(pcr.length() == PCR_LENGTH, EInvalidPcrLength);
-    assert!(pcr.any!(|byte| *byte != 0), EDebugPcrs);
-}
-```
-
-Each PCR must be 48 bytes (`PCR_LENGTH`, a SHA-384 digest) and not all zeros. A debug-mode Nitro enclave reports all-zero PCRs and its memory is readable from the host, so a policy never admits one. Setting the current PCRs again aborts, so `version` moves only on a real change. Anyone who can reproduce the image build can compare its PCRs with `EnclavePolicyPcrsSetEvent`. Nothing on-chain ties PCRs to a source tree. That choice is the cap holder's.
-
-### The Admin Cap Is Derived from the Policy
-
-The cap stores no policy ID. `create` claims its UID from the policy with key `EnclavePolicyAdminCapKey()`, and `set_pcrs` re-derives that address to check the cap:
-
-```move
-public fun derive_admin_cap_address<App: drop>(self: &EnclavePolicy<App>): address {
-    derived_object::derive_address(object::id(self), EnclavePolicyAdminCapKey())
-}
-```
-
-```move
-fun authorize<App: drop>(self: &EnclavePolicy<App>, cap: &EnclavePolicyAdminCap<App>) {
-    assert!(object::id(cap).to_address() == self.derive_admin_cap_address(), EUnauthorized);
-}
-```
-
-Each policy has one cap. The check rejects a cap from another policy, such as one from `new_for_testing`. Compute the ID offline with `derive_admin_cap_address` or the SDK's `derivePolicyAdminCapId`.
-
-## Registering an Enclave
-
-Registration is permissionless. Anyone with a valid attestation document whose PCRs match the policy's can register its key:
-
-```move
-public fun register<App: drop>(self: &mut EnclavePolicy<App>, document: NitroAttestationDocument) {
-    let pk = self.load_pk(&document);
-    let version = self.version;
-    self.add(pk, version);
-    emit(EnclaveRegisteredEvent<App> { policy_id: object::id(self), pk, version });
-}
-```
-
-Get the document from `sui::nitro_attestation::load_nitro_attestation(attestation, clock)`, which verifies the AWS Nitro certificate chain at the clock's time. It is `entry`: call it in the programmable transaction and pass its result to `register`. An App needs no wrapper. `load_pk` checks the PCRs and key:
-
-```move
-fun load_pk<App: drop>(self: &EnclavePolicy<App>, document: &NitroAttestationDocument): vector<u8> {
-    let entries = document.pcrs();
-    let pcrs = Pcrs(pcr_at(entries, 0), pcr_at(entries, 1), pcr_at(entries, 2));
-    assert!(pcrs == self.pcrs, EInvalidPcrs);
-    checked_public_key(*document.public_key())
-}
-```
-
-- PCRs match by index, not document position.
-- An unset policy's empty PCRs never equal a real document's, so `register` aborts with `EInvalidPcrs`.
-- The key must be present and 32 bytes, an Ed25519 public key.
-- `add` stores it as a dynamic field on the policy, `EnclaveKey(pk) -> version`, and aborts if the key is already registered.
-- PCR3 and PCR4 are not checked, so an enclave running the trusted image in any AWS account can register.
-
-Boots and re-registrations need no cap, so it can stay cold.
-
-## Verifying a Signature
-
-```move
-public fun verify_signature<App: drop, Payload: drop>(
-    self: &EnclavePolicy<App>,
-    pk: vector<u8>,
-    intent: u8,
-    timestamp_ms: u64,
-    payload: Payload,
-    signature: &vector<u8>,
-) {
-    assert!(self.registered_version(pk) == self.version, EStaleEnclave);
-    let message = bcs::to_bytes(&create_intent_message(intent, timestamp_ms, payload));
-    assert!(ed25519_verify(signature, &pk, &message), EInvalidSignature);
-}
-```
-
-The caller supplies the signer's `pk` and passes the policy by shared, read-only reference. An unknown key aborts with `EEnclaveNotRegistered` (from `registered_version`). A key registered under another version aborts with `EStaleEnclave`. The signed message is the BCS encoding of an `IntentMessage`:
-
-```move
-public struct IntentMessage<Payload: drop> has copy, drop {
-    intent: u8,
-    timestamp_ms: u64,
-    payload: Payload,
-}
-```
-
-Layout: one `intent` byte, `timestamp_ms` as a little-endian `u64`, then the payload's BCS bytes. nautilus-rust's `NautilusContext::sign_intent` signs this layout. The test `intent_message_layout_matches_nautilus_rust` pins the shared vector `0020b1d110960100000d53616e204672616e636973636f0d00000000000000` (intent 0, timestamp 1744038900000, payload `{ location: "San Francisco", temperature: 13 }`). `create_intent_message` is public.
-
-- **Domain separation is the `intent` byte.** Give each message kind its own value. `audio_verifier` signs audio facts under intent 0.
-- **The intent namespace belongs to the image, not the App.** One image registered under two policies verifies under both. Use distinct intents or images per App if that matters.
-- **No replay protection.** A valid signature verifies any number of times. Callers dedupe, for example by timestamp or a payload nonce. `audio_verifier` relies on its `Audio` being created once per set of facts.
-- **No freshness check.** `verify_signature` takes no `Clock`. `timestamp_ms` comes from the enclave's clock, which the host provides. It is the time the enclave claims, not attested time.
-
-## Rotation, Stale Keys, and Rollback
-
-A PCR change is the kill switch: each `set_pcrs` increments `version`, and every key registered under an older version stops verifying at once. Rotate in one programmable transaction: `set_pcrs` with the new PCRs, then `register` the new enclave's attestation document.
-
-There is no per-key revoke. Registration is permissionless, so a removed key could re-register, and a key leaks only if the image is broken, which calls for new PCRs anyway. Anyone can delete stale keys to reclaim storage:
-
-```move
-public fun remove_stale<App: drop>(self: &mut EnclavePolicy<App>, pk: vector<u8>) {
-    let version = self.remove(pk);
-    assert!(version < self.version, ENotStale);
-    emit(EnclaveStaleRemovedEvent<App> { policy_id: object::id(self), pk, version });
-}
-```
-
-`remove` aborts with `EEnclaveNotRegistered` for an unknown key. A key registered under the current version aborts with `ENotStale`.
-
-Rolling back from image A to B and back to A needs no reboot. Set A's PCRs again, call `remove_stale` for the running enclave's key, then `register` it with its attestation document. It is stored under the new version. The test `rollback_re_registers_the_same_attestation_without_reboot` checks this.
-
-## Deployment Order
-
-1. Publish the App's package. Its `init` calls `new`, shares the policy, and sends the cap.
-2. Build the enclave image and record its PCRs.
-3. Call `set_pcrs` with the cap.
-4. Boot the enclave and `register` it. Anyone may submit the transaction.
-
-Depend on the library from the framework repository:
-
-```toml
-enclave = { git = "https://github.com/misofm/framework.git", subdir = "enclave", rev = "ffbc8f0b2852932f879f00130117c5b597ea7db7" }
-```
-
-For unit tests (both `#[test_only]`): `new_for_testing<App>(ctx)` creates a policy and cap without a one-time witness. `register_for_testing(policy, pk, version)` stores a key with the same duplicate and 32-byte checks as `register`, so downstream tests need no attestation document.
-
-## Views
-
-| Function | Returns |
+| Call | Returns |
 | --- | --- |
-| `version(policy)` | The current policy version, 0 until the first `set_pcrs`. |
-| `pcr0(policy)`, `pcr1(policy)`, `pcr2(policy)` | The trusted PCRs, empty until the first `set_pcrs`. |
-| `is_registered(policy, pk)` | Whether `pk` has a registration, current or stale. |
-| `registered_version(policy, pk)` | The version `pk` was registered under. Aborts with `EEnclaveNotRegistered`. |
-| `derive_admin_cap_address(policy)` | The address of the policy's `EnclavePolicyAdminCap`. |
+| `new<App: drop>(otw: App, ctx: &mut TxContext): (EnclavePolicy<App>, EnclavePolicyAdminCap<App>)` | `()` |
+| `share<App: drop>(self: EnclavePolicy<App>)` | `()` |
+| `register<App: drop>(self: &mut EnclavePolicy<App>, document: NitroAttestationDocument)` | `()` |
+| `remove_stale<App: drop>(self: &mut EnclavePolicy<App>, pk: vector<u8>)` | `()` |
+| `verify_signature<App: drop, Payload: drop>(self: &EnclavePolicy<App>, pk: vector<u8>, intent: u8, timestamp_ms: u64, payload: Payload, signature: &vector<u8>)` | `()` |
+| `create_intent_message<Payload: drop>(intent: u8, timestamp_ms: u64, payload: Payload)` | `IntentMessage<Payload>` |
+| `version<App: drop>(self: &EnclavePolicy<App>)` | `u64` |
+| `pcr0<App: drop>(self: &EnclavePolicy<App>)` | `&vector<u8>` |
+| `pcr1<App: drop>(self: &EnclavePolicy<App>)` | `&vector<u8>` |
+| `pcr2<App: drop>(self: &EnclavePolicy<App>)` | `&vector<u8>` |
+| `is_registered<App: drop>(self: &EnclavePolicy<App>, pk: vector<u8>)` | `bool` |
+| `is_revoked<App: drop>(self: &EnclavePolicy<App>, pk: vector<u8>)` | `bool` |
+| `registered_version<App: drop>(self: &EnclavePolicy<App>, pk: vector<u8>)` | `u64` |
+| `derive_admin_cap_address<App: drop>(self: &EnclavePolicy<App>)` | `address` |
+| `set_pcrs<App: drop>(self: &mut EnclavePolicy<App>, cap: &EnclavePolicyAdminCap<App>, pcr0: vector<u8>, pcr1: vector<u8>, pcr2: vector<u8>)` | `()` |
+| `revoke<App: drop>(self: &mut EnclavePolicy<App>, cap: &EnclavePolicyAdminCap<App>, pk: vector<u8>)` | `()` |
 
-A key is usable when `registered_version(policy, pk)` equals `version(policy)`.
-
-## TypeScript SDK
-
-[`sdk/`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave/sdk) holds `@misofm/enclave`, a small Apache-2.0 TypeScript module that reads registrations without a Move call:
-
-| Export | What it does |
+| Event | Fields |
 | --- | --- |
-| `derivePolicyAdminCapId(policyId, packageId)` | The `EnclavePolicyAdminCap` ID, the same value as `derive_admin_cap_address`. |
-| `enclaveKeyFieldId(policyId, publicKey, packageId)` | The object ID of the `EnclaveKey(publicKey) -> u64` dynamic field on the policy. |
-| `getRegisteredVersion(client, { policyId, publicKey, packageId })` | The registered version as a `bigint`, or `null` if the field cannot be read. Transport failures reject. |
-| `isKeyUsable(client, { policyId, publicKey, packageId, policyVersion })` | Whether the key is registered under `policyVersion`; `false` when the version is `null`. |
-| `EnclaveClient`, `EnclaveKeyRef` | Types. `EnclaveClient` is any Sui client exposing the core `getObjects` API (gRPC, GraphQL, or JSON-RPC). |
+| `EnclavePolicyCreatedEvent<phantom App>` | `policy_id: ID` |
+| `EnclavePolicyPcrsSetEvent<phantom App>` | `policy_id: ID, version: u64, pcr0: vector<u8>, pcr1: vector<u8>, pcr2: vector<u8>` |
+| `EnclaveRegisteredEvent<phantom App>` | `policy_id: ID, pk: vector<u8>, version: u64` |
+| `EnclaveStaleRemovedEvent<phantom App>` | `policy_id: ID, pk: vector<u8>, version: u64` |
+| `EnclaveRevokedEvent<phantom App>` | `policy_id: ID, pk: vector<u8>` |
 
-- `packageId` is always the published `enclave` package that defines the key types, not the App's package.
-- Sui clients report a missing object like any per-object error, so `null` means "not readable", not "key absent". `isKeyUsable` fails closed.
-- The SDK test pins the IDs that the Move test `admin_cap_address_matches_the_pinned_vector` asserts, so the derivations cannot drift.
+**Abort codes**
 
-`package.json` declares `@mysten/sui` `^2.6.0`, `typescript` `^5` (peer), and `@types/bun` `latest`. The committed `bun.lock` resolves them to 2.6.0, 5.9.3, and 1.3.10. With Bun 1.4.4, `bun install --frozen-lockfile`, `bun run test` (17 tests), and `bun run typecheck` pass locally.
+`0` ENotOneTimeWitness · `1` EUnauthorized · `2` EInvalidPcrLength · `3` EDebugPcrs · `4` ESamePcrs · `5` EInvalidPcrs · `6` EMissingPcr · `7` EMissingPublicKey · `8` EInvalidPublicKeyLength · `9` EEnclaveAlreadyRegistered · `10` EEnclaveNotRegistered · `11` EStaleEnclave · `12` ENotStale · `13` EInvalidSignature · `14` EStaleAttestation · `15` EEnclaveRevoked · `16` EEnclaveAlreadyRevoked
 
-## Failure Cases
+## Package IDs
 
-| Code | Constant | Situation |
-| --- | --- | --- |
-| 0 | `ENotOneTimeWitness` | `new` with a type that is not the App's one-time witness. |
-| 1 | `EUnauthorized` | `set_pcrs` with another policy's cap. |
-| 2 | `EInvalidPcrLength` | `set_pcrs` with a PCR that is not 48 bytes. |
-| 3 | `EDebugPcrs` | `set_pcrs` with an all-zero PCR. |
-| 4 | `ESamePcrs` | `set_pcrs` with the current PCRs. |
-| 5 | `EInvalidPcrs` | `register` with a document whose PCR0, PCR1, or PCR2 differs from the policy's, always while the policy is unset. |
-| 6 | `EMissingPcr` | `register` with a document lacking PCR0, PCR1, or PCR2. |
-| 7 | `EMissingPublicKey` | `register` with a document that has no public key. |
-| 8 | `EInvalidPublicKeyLength` | `register` or `register_for_testing` with a key that is not 32 bytes. |
-| 9 | `EEnclaveAlreadyRegistered` | `register` or `register_for_testing` with a key that is already registered, current or stale. |
-| 10 | `EEnclaveNotRegistered` | `verify_signature`, `registered_version`, or `remove_stale` with an unregistered key. |
-| 11 | `EStaleEnclave` | `verify_signature` with a key registered under another version. |
-| 12 | `ENotStale` | `remove_stale` with a key registered under the current version. |
-| 13 | `EInvalidSignature` | `verify_signature` with a signature that does not match `pk` and the intent message. |
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x293444b56abd61d02f54945ed53183cf4a47c60725912137ff79ae1a2c3521e4/contracts) `0x293444b56abd61d02f54945ed53183cf4a47c60725912137ff79ae1a2c3521e4`
+- [Testnet](https://suiscan.xyz/testnet/object/0x5e8908d576c3df487e6de59a4d3782c76aa49371ba0fef2dfe0f8bc884384a22/contracts) `0x5e8908d576c3df487e6de59a4d3782c76aa49371ba0fef2dfe0f8bc884384a22`
 
-A document that fails the AWS certificate chain check never reaches `register`. `load_nitro_attestation` rejects it.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/enclave/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/enclave/tests)
 
-## Events
-
-| Event | Fields | Emitted by |
-| --- | --- | --- |
-| `EnclavePolicyCreatedEvent<App>` | `policy_id` | `new` |
-| `EnclavePolicyPcrsSetEvent<App>` | `policy_id`, `version` (the new version), `pcr0`, `pcr1`, `pcr2` | `set_pcrs` |
-| `EnclaveRegisteredEvent<App>` | `policy_id`, `pk`, `version` | `register` |
-| `EnclaveStaleRemovedEvent<App>` | `policy_id`, `pk`, `version` (the key's registered version) | `remove_stale` |
-
-These events rebuild a policy's PCRs, version, and key set. `verify_signature` emits nothing. Consuming packages emit their own, such as `audio_verifier`'s `AudioVerifiedEvent`.
-
-## Deployment
-
-`enclave` depends only on the Sui framework. [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave/Published.toml) records one generation:
-
-- **Mainnet** `published-at = "0xc8906ad5bebb9c50e786a3246791cdd2e95c304596574a68647c2d48de69afe8"`, from publish transaction `2BFqHWf7cn4Y8rXKw4hCbxLpf4Qh5GvbPboiTkXKMqqY`, recorded after the last source change, so it matches this source. The mainnet `audio_verifier` links this generation.
-
-No testnet generation is recorded. The package has no `init`, so publishing created no policy. Each App creates its own. The README's Deployments section still says "Not yet published". `Published.toml` is newer. The README states no audit status. The 37 unit tests pass locally with Sui 1.82.2 and use a real Nitro attestation document from Mysten's weather example. That corpus has no document lacking a public key or a PCR, so `EMissingPublicKey`, `EInvalidPublicKeyLength`, and `EMissingPcr` are tested through test-only wrappers of the private helpers that raise them. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [Apache-2.0](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave/LICENSE.md). This package is Apache-2.0, unlike the rest of `misofm/framework`, which is FSL-1.1-ALv2.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave/sources/enclave.move), [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave/tests/enclave_tests.move), and [SDK](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/enclave/sdk/index.ts).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [Apache-2.0](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/enclave/LICENSE.md)

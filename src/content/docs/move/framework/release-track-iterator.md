@@ -1,17 +1,15 @@
 ---
 title: Release Track Iterator
-description: A witness-gated hot potato that walks a release's tracks in order, proving a package visited every one.
+description: Enforce one step per track in release order.
 ---
 
-`ReleaseTrackIterator<Witness>` walks a release's tracks in order in one programmable transaction, one typed call per track, and cannot finish until every track is visited. Use it when your package must act on every track. It is a library: it stores nothing and emits no events.
+`ReleaseTrackIterator<Witness>` walks a release's tracks in order in one programmable transaction and cannot finish until every track is visited. Use it when your package must act on every track. It stores nothing and emits no events.
 
-## Why One Call per Track
+## Process every track
 
-To call a function on each track of *The Bodyguard* soundtrack, including "I Will Always Love You", taking the track's `Recording<RecordingShare>` or `RoyaltyPool<RecordingShare, Currency>`: each [Recording](/move/music-protocol/recording/) has its own share type and Move generics are fixed at compile time, so no function can loop over tracks. The transaction issues one command per track, each with that track's type arguments.
+For a four-track EP, your transaction can call an action four times. The iterator gives your module the next recording ID in release order. If a caller stops after three calls, the transaction fails when it tries to finish.
 
-Sending funds needs no type: [`release_license`](/move/framework/release-license/) forwards release revenue to each track's [royalty pool](/move/framework/royalty-pool/) address in one call. Use the iterator only when you need the typed object.
-
-The loop now lives in the transaction, where a caller could skip, repeat, or stop early. The iterator restores the guarantees: the consuming module starts it, advances it once per command, and cannot finish it until every track is visited.
+Use this pattern when a package needs to enforce the order and number of steps in a programmable transaction. To distribute revenue by address, call [Release License](/move/framework/release-license/) directly.
 
 ## The Iterator
 
@@ -57,17 +55,15 @@ public fun finish<Witness: drop>(self: ReleaseTrackIterator<Witness>, _: Witness
 
 Define a witness with `drop`. Usually wrap the iterator in your own hot potato beside the state each step needs, such as the `Balance<Currency>` being distributed. Expose three functions, called in order:
 
-1. Start: calls `new(release, Witness())` and returns the wrapper.
-2. Step, generic over the track's share type: calls `next(Witness())` and acts on that track. Call once per track, with that track's type arguments.
-3. Finish: unwraps the wrapper, settles remaining state, and calls `finish(Witness())`.
+1. Call `new(release, Witness())` and return the wrapper.
+2. Call `next(Witness())` once per track. Check the returned ID and perform the action.
+3. Unwrap the result, settle remaining state, and call `finish(Witness())`.
 
 **Check the recording at each step.** `next` returns only an ID and the iterator never sees the `Recording` or pool passed to the step. Check that the object is the track `next` returned, for example `object::id(recording) == recording_id`. Otherwise a caller can pass a different recording at each step.
 
 **Keep the witness private.** A public function returning the witness, or a witness type anyone can construct, lets any caller drive your iterators and defeats the ordering guarantee.
 
-## Who Uses It
-
-No framework package depends on `release_track_iterator` at this commit. `release_license` and `royalty_pool` read `release.recording_ids()` directly, since forwarding by address needs no typed call. For per-track data, see [`release_track_data`](/move/framework/release-track-data/).
+To store a value for each recording in playback order, use [Release Track Data](/move/framework/release-track-data/).
 
 ## Failure Cases
 
@@ -81,10 +77,11 @@ No framework package depends on `release_track_iterator` at this commit. `releas
 
 None. The consuming package emits events for what it does at each track.
 
-## Deployment
+## Package IDs
 
-Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_iterator/Published.toml) records one mainnet generation, `published-at = "0x1e8f88c1baab969ded715f3c58f640c600fd61eed11d10849c2d77e1f5ec5d9a"`, recorded after the last source and core pin change, so it matches this source. No testnet generation. No audit status in the README. The 9 unit tests pass locally; some build an empty release with a test-only constructor, which core `release::new` does not allow. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x83c0d65a05cc46a4c3acef209c9f5d9c1fae1726db9ea6ad9697c927acd1281a/contracts) `0x83c0d65a05cc46a4c3acef209c9f5d9c1fae1726db9ea6ad9697c927acd1281a`
+- [Testnet](https://suiscan.xyz/testnet/object/0xe2ce3d85cdbc7a372603b55e7e3994fe4c6d7584ff6f8119df0c9241772288a8/contracts) `0xe2ce3d85cdbc7a372603b55e7e3994fe4c6d7584ff6f8119df0c9241772288a8`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_iterator) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_iterator/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_track_iterator/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_track_iterator/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_iterator/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_iterator/sources/release_track_iterator.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_iterator/tests/release_track_iterator_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

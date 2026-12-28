@@ -39,7 +39,7 @@ public fun filled<Data: store + drop + copy>(
 - **`new(release, entries)`**: one value per track, in track-list order. Aborts unless the counts match.
 - **`filled(release, value)`**: the same value for every track; needs `Data: copy`. `filled(release, option::none())` starts optional overrides.
 
-Both read only the track count: the check is on length, not identity, and the value does not record its release. The extension must build it from the release it attaches it to, as `release_cover_art` does on first attach (excerpt):
+Both read only the track count: the check is on length, not identity, and the value does not record its release. The extension must build it from the release it attaches it to, as [Release Cover Art](/move/framework/release-cover-art/) does on first attach (excerpt from `release_cover_art`):
 
 ```move
 let track_covers = release_track_data::filled(release, option::none<CoverArt>());
@@ -73,10 +73,11 @@ Only `release_cover_art` depends on it. [`release_license`](/move/framework/rele
 
 None. The extension that stores the value emits its own events.
 
-## Deployment
+## Package IDs
 
-Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_data/Published.toml) records one mainnet generation, `published-at = "0x651df92c6817dc9669fb96225937469406bfcd2ea60d8995b5ea331a6a385830"`. It postdates the last source and core-pin change, so it matches this source. No testnet generation. The README states no audit status. The 14 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x1c208254c952273aba2a6f323d7975e07ab49c87847cbb371cee84c2922eaf32/contracts) `0x1c208254c952273aba2a6f323d7975e07ab49c87847cbb371cee84c2922eaf32`
+- [Testnet](https://suiscan.xyz/testnet/object/0x778f0ba2d089cdbd251c9aaf0aa28dbc4617ec12e370108877a1be7ef6aab60d/contracts) `0x778f0ba2d089cdbd251c9aaf0aa28dbc4617ec12e370108877a1be7ef6aab60d`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_data) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_data/LICENSE.md). The `release_cover_art` excerpt is from the same commit and license ([source](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_cover_art/sources/release_cover_art.move)). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_track_data/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_track_data/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_data/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_data/sources/release_track_data.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_track_data/tests/release_track_data_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

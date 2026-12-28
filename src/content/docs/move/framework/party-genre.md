@@ -53,15 +53,11 @@ IDs are the vocabulary's own, so Party genres join with [`release_genre`](/move/
 | `PartyGenreAddedEvent` | `party_id`, `genre_id`, `genre_name` |
 | `PartyGenreRemovedEvent` | `party_id`, `genre_id` |
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_genre/Published.toml) records:
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xb374c2b4b3e23342ed046ed06e029e551ae2d696f42e6a68314f2f0cf3bd54a1/contracts) `0xb374c2b4b3e23342ed046ed06e029e551ae2d696f42e6a68314f2f0cf3bd54a1`
+- [Testnet](https://suiscan.xyz/testnet/object/0x0d5db0a852c23084fe50a984a9db5ea8d1522f3703f56382e4b313dbcf8d8d3d/contracts) `0x0d5db0a852c23084fe50a984a9db5ea8d1522f3703f56382e4b313dbcf8d8d3d`
 
-- Mainnet: `0x4153be8d2c2f34b6f5263a3b101cf23ba5e58501d56dbe62e4c65c045671ae09`. Postdates the last change to this package's source, manifest, and local dependency `genre`: matches this source.
-- Testnet: recorded before the repin to the mainnet core. Predates this source.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_genre/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_genre/tests)
 
-Pins `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4). The README does not mention an audit. The 7 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_genre) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_genre/LICENSE.md). Core Party remains Apache-2.0. The docs' Apache license does not relicense the excerpts.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_genre/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_genre/sources/party_genre.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_genre/tests/party_genre_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

@@ -1,15 +1,9 @@
 ---
 title: Release
-description: An ordered track list of recordings that anyone can create. Authorization lives in release_license.
+description: Group recordings into an ordered single, EP, or album.
 ---
 
-A release groups [recordings](/move/music-protocol/recording/) into an ordered track list: a single, EP, album, or compilation. One recording can appear on many releases. A release groups a catalog for distribution and creates no new class of rights.
-
-In the [overview's example](/move/music-protocol/), *The Bodyguard* soundtrack is one release containing Whitney Houston's recording of "I Will Always Love You". A later compilation can include the same master. Each release has its own identity. The recording and its composition link stay the same.
-
-## An Ordered Track List
-
-Core object:
+A release stores an immutable track list. One recording can appear on multiple releases, such as a single and a later album. Each recording can appear only once per release.
 
 ```move
 public struct Release has key {
@@ -18,84 +12,45 @@ public struct Release has key {
 }
 ```
 
-`recording_ids` holds **1 to 255 distinct recording IDs** in track order. A then B differs from B then A. The list is fixed at creation. A release refers to existing masters and never duplicates their audio, shares, or composition links.
+## Build the track list
 
-A release gets a fresh object ID, not one derived from its tracks. Two releases of the same recordings in the same order are distinct objects, such as an album and its reissue.
-
-## Who Can Create a Release
-
-Each track is a `ReleaseTrack`. The only public constructor takes the recording:
+Create each `ReleaseTrack` from a reference to a recording. The wrapper proves the recording exists. It grants no permission to distribute it.
 
 ```move
-public fun new_release_track<RecordingShare>(recording: &Recording<RecordingShare>): ReleaseTrack {
+public fun new_release_track(recording: &Recording): ReleaseTrack {
     ReleaseTrack { recording_id: object::id(recording) }
 }
 ```
 
-A `ReleaseTrack` can only name a real `Recording` of this package. It needs no admin capability, because recordings are shared and any transaction can read one. `ReleaseTrack` has only `drop`, so it cannot be stored or carried into another transaction.
+Pass the ordered vector to `release::new(tracks, ctx)`. Keep the returned `ReleaseAdminCap` and call `release::share`. The checks for duplicates preserve the original playback order. The core creates no release shares.
 
-Opening checks of `release::new` (excerpt; the rest creates the release and its admin cap and emits `ReleaseCreatedEvent`):
+| Abort | How to fix it |
+| --- | --- |
+| `EUnauthorized` (0) | Supply the cap with this release’s ID to `uid_mut`. |
+| `ENoTracks` (1) | Include at least one recording. |
+| `ETooManyTracks` (2) | Limit the list to 255 tracks. |
+| `EDuplicateRecording` (3) | Remove repeated recording IDs. |
 
-```move
-public fun new(tracks: vector<ReleaseTrack>, ctx: &mut TxContext): (Release, ReleaseAdminCap) {
-    assert!(!tracks.is_empty(), ENoTracks);
-    assert!(tracks.length() <= (u8::max_value!() as u64), ETooManyTracks);
-    let recording_ids = tracks.map!(|track| track.recording_id);
-    let mut keys = recording_ids.map_ref!(|recording_id| recording_id.to_address().to_u256());
-    keys.merge_sort_by!(|a, b| *a <= *b);
-    assert!(keys.is_sorted_by!(|a, b| *a < *b), EDuplicateRecording);
-```
+## Authorization lives in a release license
 
-Core checks at least one track, at most 255, and no recording twice. Duplicates are found by sorting a copy of the IDs. The stored list keeps the caller's order. Nothing asks a recording's admin. Anyone can create a release of any recordings, like compiling a playlist.
+Use a [Release License](/move/framework/release-license/) to set one split per track and collect each recording admin’s consent. A fully authorized license is permanent. A [Pressing](/move/framework/record/) sets the edition and copy limit. Its admin decides whether [sales](/move/framework/record-sale/) or [complimentary deliveries](/move/framework/record-delivery/) can issue copies.
 
-## Authorization Lives in a Release License
+To change track order, create a new release. To change just the cover, edit [Release Cover Art](/move/framework/release-cover-art/).
 
-Core omits permission on purpose. A release derives from its recordings, and the Framework rule is that anyone may create a derivative while the source grants terms through a license. Recording admins' authorization lives in [`release_license`](/move/framework/release-license/):
+## Verify creation
 
-1. The release admin creates the release's license with one revenue split per track.
-2. Each recording admin authorizes that release, with those splits, on their own recording.
-3. Once every track has authorized, the license is permanently `Authorized`. A store such as [`record_sale`](/move/framework/record-sale/) refuses to sell until then.
-
-An on-chain release is not evidence that its recording admins approved it. Before distributing or selling, check `release_license::is_authorized` or another agreement with the recording admins.
-
-Earlier generations, such as commit [`3bd54d13`](https://github.com/misofm/music-protocol/tree/3bd54d135058324ce3e326e027eb300e0ceca2d8), required a `ReleaseConsent` from each recording admin and derived the release ID from the track list and a salt. This generation has neither. Published generations keep their own behavior.
-
-## Administration
+Read the creation event from the successful transaction. Save the object and cap IDs separately.
 
 ```move
-public struct ReleaseAdminCap has key, store {
-    id: UID,
+public struct ReleaseCreatedEvent has copy, drop {
     release_id: ID,
+    release_admin_cap_id: ID,
+    recording_ids: vector<ID>,
 }
 ```
 
-`release::new` returns the release with its admin cap. The cap's ID derives from the release, so each release has exactly one. `uid_mut(release, cap)` checks `cap.release_id` and aborts with `EUnauthorized` on a mismatch. The cap controls the extension surface, and `release_license::new` requires it.
+## Source
 
-`ReleaseAdminCap` grants no administration over the included recordings. A release has no share type and earns nothing itself: [Framework](/move/framework/#how-revenue-moves) packages route release revenue to recordings and their share holders.
+[Move module](https://github.com/misofm/music-protocol/blob/824594399a0c0f7de15e96800bbcbbb3427be6d2/sources/release.move) · [Tests](https://github.com/misofm/music-protocol/tree/824594399a0c0f7de15e96800bbcbbb3427be6d2/tests) · [Package IDs](/move/music-protocol/integrating/#check-package-ids)
 
-`Release` has only `key`, so the creating transaction must call `release.share()`, which takes no cap and emits nothing.
-
-## Failure Cases
-
-| Situation | Result |
-| --- | --- |
-| No tracks | `new` aborts with `ENoTracks` (1). |
-| More than 255 tracks | `new` aborts with `ETooManyTracks` (2). |
-| A recording listed twice | `new` aborts with `EDuplicateRecording` (3). |
-| Another release's admin cap | `uid_mut` aborts with `EUnauthorized` (0). |
-
-## Events
-
-| Event | Fields |
-| --- | --- |
-| `ReleaseCreatedEvent` | `release_id`, `release_admin_cap_id`, `recording_ids` in track order; emitted by `new` |
-
-Follow each recording ID to its composition. Authorization and splits come from `release_license` events.
-
-## Fixed Relationships, Extensible Presentation
-
-Titles, artwork, credits, and other presentation data live in [extensions](/move/framework/#release-extensions), managed around the fixed track list.
-
-Contract excerpts © Miso Labs, Inc., licensed under [Apache-2.0](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/LICENSE).
-
-Source: pinned [release module](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/sources/release.move) and [tests](https://github.com/misofm/music-protocol/blob/bc547c79a2d3a6db6543ba7b12260ce70b93731c/tests/release_tests.move) at commit `bc547c79a2d3a6db6543ba7b12260ce70b93731c`.
+Excerpts from `misofm/music-protocol` at `824594399a0c0f7de15e96800bbcbbb3427be6d2`. © Miso Labs, Inc. [Apache-2.0](https://github.com/misofm/music-protocol/blob/824594399a0c0f7de15e96800bbcbbb3427be6d2/LICENSE).

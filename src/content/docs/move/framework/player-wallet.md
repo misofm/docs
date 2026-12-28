@@ -1,6 +1,6 @@
 ---
 title: Player Wallet
-description: Take objects, coins, and accumulator funds sent to a Player's address, by holding the Player.
+description: Collect objects, coins, and funds sent to a Player.
 ---
 
 `player_wallet` collects what others sent to a Player's address and returns it to the caller. Use it for the wallet side of a listener app.
@@ -70,7 +70,7 @@ public fun redeem_balance<Currency>(player: &mut Player, value: u64): Balance<Cu
 
 Both return a `Balance<Currency>`. Convert it with `coin::from_balance` or pass it to a call that takes a balance. Mechanics come from [`hikida`](https://github.com/unconfirmedlabs/hikida/tree/e245b09f5cee183500c1878d8b34d7bf1b85e20d), the same paths `party_wallet` uses.
 
-Over-redeeming fails in Sui's accumulator on a network. The Move unit-test VM runs the credit and redemption paths but does not enforce the limit, and its `AccumulatorRoot` snapshot stays at zero (test `funded_accumulator_snapshot_documents_zero_vm_result`). `player_wallet` has no validator test. Its README relies on the [`party_wallet` localnet test](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/e2e), which exercises the same `hikida::redeem_balance` path on a real validator.
+Over-redeeming fails in Sui's accumulator on a network. The Move unit-test VM runs the credit and redemption paths but does not enforce the limit, and its `AccumulatorRoot` snapshot stays at zero (test `funded_accumulator_snapshot_documents_zero_vm_result`). `player_wallet` has no validator test. Its README relies on the [`party_wallet` localnet test](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_wallet/e2e), which exercises the same `hikida::redeem_balance` path on a real validator.
 
 A redemption also produces the accumulator's own withdrawal effect. If you index that effect and `PlayerFundsRedeemedEvent`, do not count one redemption twice.
 
@@ -91,24 +91,9 @@ Before the transaction ends, send the balance through `coin::from_balance` and a
 
 The package has no recipient parameters, internal transfers, coin-returning wrappers, batch helpers, or `entry` functions. The caller's transaction decides.
 
-## The Inbox Moves with the Player
+## Who controls the inbox
 
-A [Player](/move/framework/player/#ownership-and-transfer) has `store` and can change hands. Its address is its object ID, so the inbox goes with it. Whoever holds the Player can receive what was sent to it, including items sent before they got it. The tests check this (excerpt; the coin was sent before the transfer):
-
-```move
-let player = scenario.take_from_sender<Player>();
-transfer::public_transfer(player, OTHER);
-scenario.next_tx(OTHER);
-let mut player = scenario.take_from_sender<Player>();
-let coin = wallet::receive(&mut player, ticket<Coin<SUI>>(coin_id));
-assert_eq!(coin.value(), 5);
-```
-
-Before transferring or selling a Player, take out anything that should stay with the current holder.
-
-## Never Send a Player to Its Own Address
-
-Receiving from a Player's address requires `&mut` access to that Player. Sent to its own `inbox_address`, the Player cannot be received back without itself, so it is locked there permanently with everything it holds. Before transferring a Player, check that the recipient is not its own `inbox_address`.
+A [Player](/move/framework/player/) has `key` and no `store` ability. `player::keep` sends it to its recorded owner. To give someone a Record, receive the Record and transfer it directly to their address.
 
 ## Failure Cases
 
@@ -119,7 +104,6 @@ Receiving from a Player's address requires `&mut` access to that Player. Sent to
 | A receiving ticket for an object not owned by the Player's address, or at a stale version | Fails in Sui's native receive; no package abort code. |
 | Redeeming more than the Player's address holds | Fails in Sui's accumulator on a network. |
 | An object without `store` sent to the Player's address | Cannot be received through this package. |
-| A Player sent to its own address | Locked permanently with everything it holds. |
 
 There is no wrong-authority case: a caller who does not hold the Player cannot pass it.
 
@@ -133,14 +117,11 @@ There is no wrong-authority case: a caller who does not hold the Player cannot p
 
 Events carry no coin IDs. The transaction's inputs and effects record them.
 
-## Deployment
+## Package IDs
 
-`player_wallet` depends on [`player`](/move/framework/player/) by local path and pins `hikida` at `e245b09f`. Its [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/player_wallet/Published.toml) records one generation:
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x494a6631d86b3058ff419c6a8a3a9e749ce63e358fec4a3f5e8cbdb36c95d6b2/contracts) `0x494a6631d86b3058ff419c6a8a3a9e749ce63e358fec4a3f5e8cbdb36c95d6b2`
+- [Testnet](https://suiscan.xyz/testnet/object/0x6416ffaf6753a73f29248d6adf0309252093dd91e00870a0de21f2b0d17ddc92/contracts) `0x6416ffaf6753a73f29248d6adf0309252093dd91e00870a0de21f2b0d17ddc92`
 
-- **Mainnet** `published-at = "0xca2ef929d600602e2a274171c840efa15e87b6d89b284d290bbcf04f5a6d03a7"`, version 1, toolchain 1.82.1. Recorded after the package was added and after the last `player` change, so it matches this source.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/player_wallet/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/player_wallet/tests)
 
-No Testnet generation. The README states no audit status. The 11 unit tests pass locally with Sui 1.82.2. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/player_wallet) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/player_wallet/LICENSE.md). The docs' Apache license does not relicense them.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/player_wallet/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/player_wallet/sources/player_wallet.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/player_wallet/tests/player_wallet_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

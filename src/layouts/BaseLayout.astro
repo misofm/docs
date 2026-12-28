@@ -7,7 +7,6 @@ import "../styles/prose.css";
 import { ClientRouter } from "astro:transitions";
 import { config } from "virtual:nimbus/config";
 import {
-  getCollectionLlmsUrl,
   getVersionStatus,
   withBase,
 } from "@cloudflare/nimbus-docs/runtime";
@@ -41,9 +40,7 @@ const versionStatus = versionStatusKey
   ? await getVersionStatus(versionStatusKey)
   : null;
 const isHiddenVersion = versionStatus?.isHidden === true;
-const llmsIndexPath = collection
-  ? await getCollectionLlmsUrl(collection)
-  : "/llms.txt";
+const llmsIndexPath = "/llms.txt";
 const baseUrl = import.meta.env.BASE_URL;
 const basedLlmsUrl = withBase(llmsIndexPath, baseUrl);
 const llmsUrl = Astro.site
@@ -62,6 +59,7 @@ const resolvedMarkdownUrl =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="alternate" type="text/plain" href={llmsUrl} title="LLM index" />
     <WebMCP />
 
     <script is:inline>
@@ -85,6 +83,12 @@ const resolvedMarkdownUrl =
         const applyTheme = () => {
           const root = document.documentElement;
           const mode = resolveMode();
+          if (root.style.colorScheme && root.style.colorScheme !== mode) {
+            const style = document.createElement("style");
+            style.textContent = "*,*::before,*::after{transition:none!important}";
+            document.head.append(style);
+            requestAnimationFrame(() => requestAnimationFrame(() => style.remove()));
+          }
           if (mode === "dark") root.setAttribute("data-mode", "dark");
           else root.removeAttribute("data-mode");
           root.style.colorScheme = mode;

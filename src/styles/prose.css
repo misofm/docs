@@ -2,7 +2,7 @@
   font-size: 1rem;
   line-height: 1.75rem;
   color: var(--nb-foreground);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .docs-content > :where(:not(:first-child)) {
@@ -215,11 +215,12 @@
 .docs-content :where(th:not([class])) {
   font-weight: 500;
   color: var(--nb-muted-foreground);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .docs-content :where(td:not([class])) :where(code:not([class])) {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .docs-content :where(tbody:not([class]) tr:not([class]):last-child td:not([class])) {

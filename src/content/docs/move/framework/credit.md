@@ -1,6 +1,6 @@
 ---
 title: Credit
-description: The shared Credit<Role> value, a display name with distinct roles.
+description: Store a display name and distinct roles in a credit.
 ---
 
 `credit` defines `Credit<Role>`, the value the composition, recording, and release credits extensions store: a display name plus one or more distinct roles.
@@ -65,10 +65,11 @@ In a programmable transaction, call the extension's role constructors, then `cre
 
 `credit` emits no events. Each credits extension's added event carries the work ID, the Party ID, the display name, and the roles (`role` for `release_credits`).
 
-## Deployment
+## Package IDs
 
-Depends only on the Sui framework, not the core protocol. [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/credit/Published.toml) records a mainnet generation at `published-at = "0xf6c09b6b20a514c9494b6b31443642841441d2965c8c49968315b54f27bc2222"`, postdating the last source change, so it matches this source. The testnet generation, `published-at = "0xe3fa36c9dd8cf22d0b622c49b3f566520aefb93cbf417ed2416dbdb6dae65dd4"`, predates the latest source change, which renamed the error constants and kept their codes. A credits extension accepts only the `Credit` type of the `credit` package it links. The README states no audit status. The 9 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x0d130ab7ef0625ca1483a573aaba127d2cb650786b200c7ea50f12a64cc8c433/contracts) `0x0d130ab7ef0625ca1483a573aaba127d2cb650786b200c7ea50f12a64cc8c433`
+- [Testnet](https://suiscan.xyz/testnet/object/0x2758480a4098ee3bd496064b571ce0dac3adde0299b96ce02cfa0263ff119d1b/contracts) `0x2758480a4098ee3bd496064b571ce0dac3adde0299b96ce02cfa0263ff119d1b`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/credit) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/credit/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/credit/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/credit/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/credit/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/credit/sources/credit.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/credit/tests/credit_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

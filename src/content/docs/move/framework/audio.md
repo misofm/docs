@@ -1,110 +1,28 @@
 ---
 title: Audio
-description: A frozen record of lossless audio's measured facts, created only by a verifier type.
+description: Read verified audio metadata and locate its Walrus blob.
 ---
 
-`Audio<AudioVerifier>` is a frozen record of lossless audio's measured facts, at an address derived from them. Point recordings at it or check a file against it. For how the production verifier signs facts, see [Audio Verifier](/move/framework/audio-verifier/).
+An `Audio` value carries a format, a channel layout, and a `WalrusBlob`. The verifier’s witness type identifies who constructed the value. The value has no independent object ID.
 
-## One Record per Measured Audio
+Use [Audio Verifier](/move/framework/audio-verifier/) for verified PCM. Store its result on a [recording master](/move/framework/recording-master/). To read it, use the same verifier, format, and layout types as the writer. Check the blob’s confidentiality metadata before attempting playback.
 
-A verifier decodes the lossless master of Whitney Houston's [Recording](/move/music-protocol/recording/) of "I Will Always Love You" and measures five facts: channels, bit depth, sample rate, samples per channel, and a digest of the decoded samples. `audio::new` records them as an `Audio`, and [`recording_master`](/move/framework/recording-master/) points the Recording at it. Dolly Parton's different audio gets a different `Audio`.
+## Move reference
 
-```move
-public struct Audio<phantom AudioVerifier> has key {
-    id: UID,
-    channels: u8,
-    bit_depth: u8,
-    sample_rate_hz: u32,
-    samples_per_channel: u64,
-    pcm_digest: vector<u8>,
-}
-```
+### `audio::audio`
 
-The type parameter names who measured the audio. Only code holding an `AudioVerifier` witness can call `new`, so no audio is self-attested. `Audio` records what the audio is, not who made it or holds its rights. Anyone can have a file measured. Files are not on-chain.
-
-`Audio` has only `key` and no exposed `UID`: nothing can attach fields to it, transfer, wrap, or drop it. Put data about a sound on the Recording that uses it, or in a separate object keyed by the `Audio`'s ID.
-
-## The Key and the Address
-
-Each `Audio` is a derived object of the shared `AudioRegistry`, claimed with this key:
-
-```move
-public struct AudioKey<phantom AudioVerifier>(u8, u8, u32, u64, vector<u8>) has copy, drop, store;
-```
-
-The fields are the five facts in the order `channels, bit_depth, sample_rate_hz, samples_per_channel, pcm_digest`, so the ID is a function of registry ID, verifier type, and facts. To check whether audio is registered, call `derive_address<AudioVerifier>(registry, channels, bit_depth, sample_rate_hz, samples_per_channel, pcm_digest)` and read that address over RPC.
-
-- **One `Audio` per verifier and facts.** Re-registering the same facts with the same verifier aborts.
-- **The verifier is in the key.** Two verifiers measuring the same audio create two `Audio` objects.
-- **The digest alone is not the identity.** It covers samples, not playback: the same digest with a different sample rate or channel count is different audio.
-
-## Creating and Freezing
-
-`new<AudioVerifier: drop>(registry, witness, channels, bit_depth, sample_rate_hz, samples_per_channel, pcm_digest)` checks the facts' shape and claims the `Audio` (excerpt; the rest emits `AudioCreatedEvent` and returns the `Audio`):
-
-```move
-assert!(channels > 0, EZeroChannels);
-assert!(bit_depth > 0 && bit_depth <= MAX_BIT_DEPTH, EInvalidBitDepth);
-assert!(sample_rate_hz > 0, EZeroSampleRate);
-assert!(samples_per_channel > 0, EZeroSamplesPerChannel);
-assert!(samples_per_channel.checked_mul(1_000).is_some(), EInvalidDuration);
-assert!(pcm_digest.length() == PCM_DIGEST_LENGTH, EInvalidDigestLength);
-let key = AudioKey<AudioVerifier>(
-    channels,
-    bit_depth,
-    sample_rate_hz,
-    samples_per_channel,
-    pcm_digest,
-);
-let id = derived_object::claim(&mut registry.id, key);
-```
-
-`new` checks only well-formedness: bit depth 1 to 32, a 32-byte digest, and a sample count whose duration in milliseconds fits in a `u64`. It never sees a file. Reading the audio and computing the digest is the verifier's job, so the verifier type matters.
-
-`new` returns the `Audio` unfrozen so the same programmable transaction can point records at it. With the production verifier:
-
-1. `audio_verifier::verify_audio(...)` returns the `Audio`.
-2. Call extensions that reference it, such as `recording_master::add_master(recording, cap, &audio)`.
-3. Call `audio.freeze()` (`freeze_audio`). `Audio` has no `drop` and no other public consumer, so the transaction fails without it.
-
-Frozen objects are read without consensus. Views: `channels`, `bit_depth`, `sample_rate_hz`, `samples_per_channel`, `pcm_digest`, and `duration_ms`, which rounds down and never aborts.
-
-## Checking a File Against an Audio
-
-Many files decode to the same samples, so no file is canonical. Decode the file and compare the BLAKE3 digest of its PCM with `pcm_digest`. Per the README, the digest is unkeyed BLAKE3, default 32-byte output, over decoded integer PCM interleaved by sample frame. Each sample is a signed little-endian two's-complement integer of `ceil(bit_depth / 8)` bytes, sign-extended within those bytes. `new` checks only the digest's length. The verifier must follow the specification.
-
-`Audio` means integer linear PCM. Floating-point PCM and DSD are not `Audio`.
-
-## Trusting a Verifier
-
-**Pin the verifier types you trust.** Accept `Audio<audio_verifier::audio_verifier::AudioVerifier>` or another specific type. Never trust a generic `Audio<AudioVerifier>`: anyone can publish a witness and call `new` with any facts. `recording_master` accepts any verifier type and records it in events, so clients displaying masters should filter by trusted verifier type.
-
-**Never send assets to an `Audio`'s address.** A frozen `Audio` exposes no `UID`, so anything sent there can never be received.
-
-## Failure Cases
-
-| Situation | Result |
+| Call | Returns |
 | --- | --- |
-| `channels` of 0 | `new` aborts with `EZeroChannels` (0). |
-| `bit_depth` of 0 or above 32 | `new` aborts with `EInvalidBitDepth` (1). |
-| `sample_rate_hz` of 0 | `new` aborts with `EZeroSampleRate` (2). |
-| `samples_per_channel` of 0 | `new` aborts with `EZeroSamplesPerChannel` (3). |
-| `samples_per_channel` above `u64::MAX / 1000` | `new` aborts with `EInvalidDuration` (4). |
-| A `pcm_digest` other than 32 bytes | `new` aborts with `EInvalidDigestLength` (5). |
-| Facts already registered for this verifier type | `new` aborts with `sui::derived_object::EObjectAlreadyExists`. |
+| `new<AudioVerifier: drop, Format: store + drop, Layout: store + drop>(_: AudioVerifier, format: Format, layout: Layout, data: WalrusBlob)` | `Audio<AudioVerifier, Format, Layout>` |
+| `format<AudioVerifier, Format: store + drop, Layout: store + drop>(self: &Audio<AudioVerifier, Format, Layout>)` | `&Format` |
+| `layout<AudioVerifier, Format: store + drop, Layout: store + drop>(self: &Audio<AudioVerifier, Format, Layout>)` | `&Layout` |
+| `data<AudioVerifier, Format: store + drop, Layout: store + drop>(self: &Audio<AudioVerifier, Format, Layout>)` | `&WalrusBlob` |
 
-## Events
+## Package IDs
 
-| Event | Fields |
-| --- | --- |
-| `AudioCreatedEvent<AudioVerifier>` | `audio_id`, `channels`, `bit_depth`, `sample_rate_hz`, `samples_per_channel`, `pcm_digest` |
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xf34d635f288518f6bead6ad9bfea7a484dc2556eb256ad2933fb553883df8e59/contracts) `0xf34d635f288518f6bead6ad9bfea7a484dc2556eb256ad2933fb553883df8e59`
+- [Testnet](https://suiscan.xyz/testnet/object/0x694acc19ab24b05049cc421023ce9dc9a342600f8550a781f2e718238447c84a/contracts) `0x694acc19ab24b05049cc421023ce9dc9a342600f8550a781f2e718238447c84a`
 
-`init` shares the `AudioRegistry` at publish and emits no event. Take its ID from the publish transaction's effects.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/audio/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/audio/tests)
 
-## Deployment
-
-`audio` depends only on the Sui framework, not the core protocol. [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/audio/Published.toml) records a mainnet generation at `published-at = "0x5dafcccd44bc253b50bf35b23086e0495264956662fd96fb87b8068eef8eeaeb"`, recorded after the last code change, so it matches this source. The one later commit to `audio.move` only added a `// === Init Function ===` marker; bytecode is unchanged. No testnet generation. The mainnet [`audio_verifier`](/move/framework/audio-verifier/#deployment) links this generation and writes to its `AudioRegistry`. No audit status in the README. The 23 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/audio) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/audio/LICENSE.md). The docs' Apache license does not relicense them.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/audio/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/audio/sources/audio.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/audio/tests/audio_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

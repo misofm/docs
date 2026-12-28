@@ -53,15 +53,11 @@ IDs are the vocabulary's own, so release genres join with [`recording_genre`](/m
 | `ReleaseGenreAddedEvent` | `release_id`, `genre_id`, `genre_name` |
 | `ReleaseGenreRemovedEvent` | `release_id`, `genre_id` |
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_genre/Published.toml) records:
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x34f388ae6a399a318738daeaa981490bb4baeb76e36890f120bb966c177743d0/contracts) `0x34f388ae6a399a318738daeaa981490bb4baeb76e36890f120bb966c177743d0`
+- [Testnet](https://suiscan.xyz/testnet/object/0x37b94dfb2a16f60aab595b0754e139a9bf58497b853cf2ae57ded2816bfc859c/contracts) `0x37b94dfb2a16f60aab595b0754e139a9bf58497b853cf2ae57ded2816bfc859c`
 
-- Mainnet: `0x18c7df810308b167ddafc25a1e9b63c7fabfb354c4799a15dee402b4eaf2f648`. Postdates the last change to this package's source, manifest, and local dependency `genre`: matches this source.
-- Testnet: recorded before the repin to the mainnet core. Predates this source.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_genre/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_genre/tests)
 
-Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). The README does not mention an audit. The 7 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_genre) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_genre/LICENSE.md). The docs' Apache license does not relicense them.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_genre/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_genre/sources/release_genre.move), and [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_genre/tests/release_genre_tests.move).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

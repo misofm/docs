@@ -1,6 +1,6 @@
 ---
 title: Party Wallet
-description: Take objects, coins, and accumulator funds sent to a Party's address, using the Party's admin capability.
+description: Collect assets sent to a Party address with its admin cap.
 ---
 
 `party_wallet` collects what others sent to a Party's address, using the `PartyAdminCap`, and returns it to the caller. It is an [Action](/move/framework/#actions-and-plugins): it takes the raw capability, stores no data, and composes with other calls.
@@ -75,7 +75,7 @@ public fun redeem_balance<Currency>(
 
 Both return a `Balance<Currency>`. Convert it with `coin::from_balance` or pass it to a call that takes a balance. Zero-value coins are accepted and counted. Mechanics come from [`hikida`](https://github.com/unconfirmedlabs/hikida/tree/e245b09f5cee183500c1878d8b34d7bf1b85e20d).
 
-Over-redeeming fails in Sui's accumulator on a network. The Move unit-test VM does not enforce the limit. The [`e2e` localnet test](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/e2e) checks it on a real validator: fund a Party with 500 MIST, confirm redeeming 501 fails with no event or asset, then redeem exactly 500.
+Over-redeeming fails in Sui's accumulator on a network. The Move unit-test VM does not enforce the limit. The [`e2e` localnet test](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_wallet/e2e) checks it on a real validator: fund a Party with 500 MIST, confirm redeeming 501 fails with no event or asset, then redeem exactly 500.
 
 A redemption also produces the accumulator's own withdrawal effect. If you index that effect and `PartyFundsRedeemedEvent`, do not count one redemption twice.
 
@@ -118,15 +118,11 @@ Before transferring a `PartyAdminCap`, or an object holding one, check that the 
 
 Events carry no coin IDs. The transaction's inputs and effects record them.
 
-## Deployment
+## Package IDs
 
-`party_wallet` pins `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4) and `hikida` at `e245b09f`. Its [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/Published.toml) records two generations:
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x7f45151578c94289a4c24aa0047ce29bfc491306a1649c8f903eb4509e88f4a5/contracts) `0x7f45151578c94289a4c24aa0047ce29bfc491306a1649c8f903eb4509e88f4a5`
+- [Testnet](https://suiscan.xyz/testnet/object/0x61a120aeb7f93168b2a029ee720813d0b526d0c47b54e37d5071de5b3d3bf8dc/contracts) `0x61a120aeb7f93168b2a029ee720813d0b526d0c47b54e37d5071de5b3d3bf8dc`
 
-- **Mainnet** `published-at = "0x19555c911bfdfe63b2efa3a942cf11f7b5dfe54c929f38fff754a16a3f51508c"`. Recorded after the last source and pin change, so it matches this source.
-- **Testnet** `published-at = "0xbd3fbf4a6bb5c5a68f3060188f8ae17039fa8e38802bf8058230cf19812d3f59"`. Recorded before later source changes and core re-pins, so it predates this source.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_wallet/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/party_wallet/tests)
 
-The README states no audit status. The 15 unit tests pass locally. After changing the funds paths, run the `e2e` validator test with Sui 1.79.0 and Bun. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/LICENSE.md). The docs' Apache license does not relicense them.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/sources/party_wallet.move), [tests](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/tests/party_wallet_tests.move), and [localnet test](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/party_wallet/e2e/wallet.localnet.ts).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

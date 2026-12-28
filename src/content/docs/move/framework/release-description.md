@@ -46,7 +46,7 @@ The description is the admin's statement. Nothing checks it. A recording's [rele
 | --- | --- |
 | An empty description | `set_description` aborts with `EEmptyDescription` (1), even with a wrong cap. |
 | A description over 8,192 bytes | `set_description` aborts with `EDescriptionTooLong` (2), even with a wrong cap. |
-| A cap for another release | `set_description` and `clear_description` abort with `release::EUnauthorized` (0), even when there is nothing to clear. |
+| A cap for another release | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 | Reading a release with no description | `description` aborts with `ENoDescription` (0). |
 | Setting the description already stored, or clearing when absent | No write and no event. |
 
@@ -57,15 +57,11 @@ The description is the admin's statement. Nothing checks it. A recording's [rele
 | `ReleaseDescriptionSetEvent` | `release_id`, `description` (the full text) |
 | `ReleaseDescriptionClearedEvent` | `release_id` |
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_description/Published.toml) records:
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x180a247a200575ca650afdd8f507f48f729ffbcf19b5aedbd99ba645edb57e0d/contracts) `0x180a247a200575ca650afdd8f507f48f729ffbcf19b5aedbd99ba645edb57e0d`
+- [Testnet](https://suiscan.xyz/testnet/object/0x6c01c01f034c357002c62609e03b63972076c1212deb3ccd59fa3e840857944c/contracts) `0x6c01c01f034c357002c62609e03b63972076c1212deb3ccd59fa3e840857944c`
 
-- Mainnet: `0xeb07cbadcce336b27b157535b7ed74c1627e010065f39f1da4609c12a8664891`. Postdates the last source change and core pin: matches this source.
-- Testnet: `0x99ee52a1acd70b277c2e834bcb7fa48b72788eb0dfd98f54bab125c908c376f6`. Earlier generation.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_description/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_description/tests)
 
-Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). The README does not say whether it is audited. The 20 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_description) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_description/LICENSE.md). The docs' Apache license does not relicense them.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_description/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_description/sources/release_description.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_description/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

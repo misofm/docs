@@ -100,10 +100,11 @@ Setting an equal value and clearing an absent one change nothing and emit no eve
 | `ReleaseTrackCoverArtSetEvent` | `release_id`, `track_index`, `still_blob_id`, `animated_blob_id` |
 | `ReleaseTrackCoverArtClearedEvent` | `release_id`, `track_index` |
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_cover_art/Published.toml) records a mainnet publication at `0xdd4840c2b5360e50a43d51d0ee60885c309805666078f9ab2b3c781e7e49b5c1`, recorded after the last change to this package's source and manifest and to its local dependencies `cover_art` and `release_track_data`, so it matches this source. The testnet entry predates this source: recorded before the package was repinned to the mainnet core. The README mentions no audit. The package pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). The 30 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xda57f0e982d83f899e2c06b8cd6126c66fe4661049d5a2612d7ecf3515f378bf/contracts) `0xda57f0e982d83f899e2c06b8cd6126c66fe4661049d5a2612d7ecf3515f378bf`
+- [Testnet](https://suiscan.xyz/testnet/object/0x7e9d16b2f62e0b8724e763828ff47e3a9d8fff4b65915e0aec9e53f2434776e2/contracts) `0x7e9d16b2f62e0b8724e763828ff47e3a9d8fff4b65915e0aec9e53f2434776e2`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_cover_art) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_cover_art/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_cover_art/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_cover_art/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_cover_art/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_cover_art/sources/release_cover_art.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_cover_art/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

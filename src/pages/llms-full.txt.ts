@@ -11,7 +11,7 @@ export const GET: APIRoute = async ({ site }) => {
     return renderMarkdown(entry, site!);
   });
 
-  const introduction = '# Miso Music Protocol — Complete Documentation\n\n> Full text of the Miso Music Protocol documentation. For a focused reading path, see https://docs.miso.fm/llms.txt.\n';
+  const introduction = '# Miso — Complete Documentation\n\n> Miso MCP guides and Sui Move reference. For a focused reading path, see https://docs.miso.fm/llms.txt.\n';
   return new Response([introduction, ...pages].join('\n---\n\n'), {
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
   });

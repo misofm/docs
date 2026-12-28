@@ -1,6 +1,6 @@
 ---
 title: Composition Credits
-description: One writing credit per Party on a composition, with display name and roles.
+description: Credit writers and their roles on a composition.
 ---
 
 `composition_credits` stores one writing credit per [Party](/move/party-protocol/) on a [Composition](/move/music-protocol/composition/). Use it to set or show who wrote, arranged, adapted, or translated a work.
@@ -47,9 +47,9 @@ In one programmable transaction, the composition admin:
 3. Calls `add_credit(composition, cap, party, credit)` with the admin cap and the credited Party.
 
 ```move
-public fun add_credit<CompositionShare>(
-    composition: &mut Composition<CompositionShare>,
-    cap: &CompositionAdminCap<CompositionShare>,
+public fun add_credit(
+    composition: &mut Composition,
+    cap: &CompositionAdminCap,
     party: &Party,
     credit: Credit<CompositionPartyRole>,
 ) {
@@ -69,7 +69,7 @@ public fun add_credit<CompositionShare>(
 }
 ```
 
-- **Only the composition's admin writes.** `uid_mut(cap)` accepts only the `CompositionAdminCap` of the composition's share type. Another composition's cap does not type-check.
+- **Only the composition's admin writes.** `uid_mut(cap)` checks the capability against the work’s ID.
 - **The Party must exist but is not asked.** `add_credit` takes `&Party` and keys the credit by its object ID. The Party's admin does not sign. A credit is the composition admin's attribution, not the Party's acknowledgement. It confers no shares or royalties, and no economics read it.
 - **Capacity is checked before duplicates.** At 50 credits, re-crediting a present Party reports `ETooManyCredits`.
 
@@ -88,7 +88,7 @@ There is no update function. To change a credit, call `remove_credit(composition
 | `credits` or `remove_credit` with no record attached | Aborts with `ENoCredits` (2). |
 | Removing a Party that has no credit | `remove_credit` aborts with `EPartyNotFound` (3). |
 | An invalid display name, no roles, or a duplicate role | `credit::new` aborts; see [`credit`](/move/framework/credit/). |
-| A cap for a different composition | Does not type-check: the cap's share type must match the composition's. |
+| A cap for a different composition | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 
 `add_credit` and `remove_credit` check the cap before any stored state.
 
@@ -101,10 +101,11 @@ There is no update function. To change a credit, call `remove_credit(composition
 
 Each successful write emits exactly one event. Replay them in order to rebuild the credits and their order. The record exists while any replayed credit remains.
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_credits/Published.toml) records a mainnet generation, `published-at = "0xe6f27140ed9512299942c388c83b1eadbaca9298bbd152100a81baac441120aa"`, recorded after the last source change, so it matches this page. The testnet entry, `published-at = "0xac64c8a52fd7adb31e89eeda184ba8313c8c4dc43d1a98c64717565273c828fe"`, is an earlier generation that predates this source. No audit statement in the README. `Move.toml` pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and `miso_party` at [`b16e0598`](https://github.com/misofm/party-protocol/tree/b16e05982844453b286937cc085d573a92d7cea4), and depends on `credit` by local path. The 13 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x4dfeeeba91f3edbd1240111b05abdada2875e3414b7a1d534e4781aede9e2208/contracts) `0x4dfeeeba91f3edbd1240111b05abdada2875e3414b7a1d534e4781aede9e2208`
+- [Testnet](https://suiscan.xyz/testnet/object/0x0b7809b7cb80fbed980acaf5a4b501b3a1e0e09a1c212a03e95400e674f5116a/contracts) `0x0b7809b7cb80fbed980acaf5a4b501b3a1e0e09a1c212a03e95400e674f5116a`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_credits) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_credits/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/composition_credits/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/composition_credits/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_credits/README.md), modules [`composition_credits`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_credits/sources/composition_credits.move) and [`composition_party_role`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_credits/sources/composition_party_role.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/composition_credits/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

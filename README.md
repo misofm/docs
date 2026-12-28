@@ -1,6 +1,6 @@
 # Miso Docs
 
-The [Miso documentation site](https://docs.miso.fm/) for Sui Move developers. Built with [Nimbus](https://nimbus-docs.com/) (`@cloudflare/nimbus-docs`, pinned in `package.json`) on Astro. The source repository is private while the first guides are developed; the website is public.
+[Miso Docs](https://docs.miso.fm/) covers MCP integrations, the Party and Music protocols, and the Move framework. The site uses [Nimbus](https://nimbus-docs.com/) on Astro. Keep `@cloudflare/nimbus-docs` pinned to an exact release.
 
 ## Develop
 
@@ -11,9 +11,11 @@ npm ci
 npm run dev
 ```
 
-`npm run check` validates Astro content and types; `npx @cloudflare/nimbus-docs check` runs Nimbus's structural and authoring checks. `npm run build` creates the static site in `dist/` for the site root.
+Run `npm run check` for Astro types, then `npm run build` to create `dist/` and validate internal links, anchors, and Markdown exports. Run `npx nimbus-docs check` after the build so Nimbus has the current route list. Nimbus authoring lint covers MDX only.
 
-Documentation lives in `src/content/docs/`. The site is deployed to Cloudflare Workers by `.github/workflows/deploy.yml` on pushes to `main`. The configured URL is `https://docs.miso.fm/`. The workflow needs the repository secret `CLOUDFLARE_API_TOKEN` with Workers Scripts edit and route/custom-domain permissions for the Miso Labs Cloudflare account.
+When adding a guide under `src/content/docs/`, include it in `astro.config.ts`, `src/lib/llms.ts`, and `public/llms.txt`.
+
+The site is deployed to Cloudflare Workers by `.github/workflows/deploy.yml` on pushes to `main`. The configured URL is `https://docs.miso.fm/`. The workflow needs the repository secret `CLOUDFLARE_API_TOKEN` with Workers Scripts edit and route/custom-domain permissions for the Miso Labs Cloudflare account.
 
 When documenting contracts, use a specific source revision and distinguish it from published on-chain package generations. Different Miso package repositories may pin different revisions of the Miso Music Protocol. Verify APIs, deployment IDs, and license terms in each source repository before updating an integration guide.
 

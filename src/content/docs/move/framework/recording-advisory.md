@@ -1,6 +1,6 @@
 ---
 title: Recording Advisory
-description: Mark a recording explicit or not explicit, in one dynamic field its admin writes.
+description: Mark explicit content on a recording.
 ---
 
 Label a recording's content for listeners and storefronts, or read the label to badge and filter tracks. No advisory is not the same as `NotExplicit`.
@@ -22,14 +22,10 @@ Move enums cannot be constructed or matched outside their module. Build with `ex
 
 ## Setting and Clearing
 
-`set_advisory` takes the recording's `RecordingAdminCap<RecordingShare>` and writes through the core's [`uid_mut`](/move/music-protocol/recording/):
+`set_advisory` takes the recording's `RecordingAdminCap` and writes through the core's [`uid_mut`](/move/music-protocol/recording/):
 
 ```move
-public fun set_advisory<RecordingShare>(
-    recording: &mut Recording<RecordingShare>,
-    cap: &RecordingAdminCap<RecordingShare>,
-    advisory: Advisory,
-) {
+public fun set_advisory(recording: &mut Recording, cap: &RecordingAdminCap, advisory: Advisory) {
     let recording_id = object::id(recording);
     let uid = recording.uid_mut(cap);
     if (df::exists(uid, RecordingAdvisoryKey())) {
@@ -54,7 +50,7 @@ The advisory is the admin's statement, unchecked against the audio. There is no 
 | Situation | Result |
 | --- | --- |
 | Reading a recording with no advisory | `advisory` aborts with `ENoAdvisory` (0). |
-| A cap for another recording | Rejected before the call runs: the cap's share type differs. |
+| A cap for another recording | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 | Setting the value already held | No write and no event. |
 | Clearing a recording with no advisory | No write and no event. |
 
@@ -65,15 +61,11 @@ The advisory is the admin's statement, unchecked against the audio. There is no 
 | `RecordingAdvisorySetEvent` | `recording_id`, `advisory`, which serializes as its variant index: `Explicit` 0, `NotExplicit` 1 |
 | `RecordingAdvisoryClearedEvent` | `recording_id` |
 
-## Deployment
+## Package IDs
 
-At commit `6999ebc675624c8786700b772c8cad8054337569`, [`Published.toml`](https://github.com/misofm/framework/blob/6999ebc675624c8786700b772c8cad8054337569/recording_advisory/Published.toml) records:
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x3eba2e07214ecccfce79c75a489f53a190ef95bae3e0254713fa8e8aacc64763/contracts) `0x3eba2e07214ecccfce79c75a489f53a190ef95bae3e0254713fa8e8aacc64763`
+- [Testnet](https://suiscan.xyz/testnet/object/0x4c4edd5fde48308958539c29d4689c132399edc7222dc6164880aa107316d414/contracts) `0x4c4edd5fde48308958539c29d4689c132399edc7222dc6164880aa107316d414`
 
-- Mainnet: `0xfb8360a1df3f8725cd15043e7b9692eb4a053c583106b5cc94c7b604a2a67675`, published immutably in transaction `F29KvA5q3gZh1DPARWcbwnQdWd8NwdZCcQ8L5RvEHdye`. Matches this source.
-- Testnet: `0xaf50ef46545e86e6e9e532649323211c5b5c94e47b677d80285c3a92102e3238`. Earlier generation.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_advisory/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_advisory/tests)
 
-Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). The README does not say whether it is audited. The 13 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/6999ebc675624c8786700b772c8cad8054337569/recording_advisory) at commit `6999ebc675624c8786700b772c8cad8054337569`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/6999ebc675624c8786700b772c8cad8054337569/recording_advisory/LICENSE.md). The docs' Apache license does not relicense them.
-
-Source: [README](https://github.com/misofm/framework/blob/6999ebc675624c8786700b772c8cad8054337569/recording_advisory/README.md), [module](https://github.com/misofm/framework/blob/6999ebc675624c8786700b772c8cad8054337569/recording_advisory/sources/recording_advisory.move), and [tests](https://github.com/misofm/framework/tree/6999ebc675624c8786700b772c8cad8054337569/recording_advisory/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

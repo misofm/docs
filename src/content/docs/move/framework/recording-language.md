@@ -22,9 +22,9 @@ Test for instrumental with `has_languages(recording) && languages(recording).is_
 The list is a `vector<LanguageCode>` from the pinned [`language_code`](https://github.com/unconfirmedlabs/language_code/tree/0b317ca1e9122c75440e4d2c801079feb4b7a366) package, stored under `RecordingLanguageKey()`. `language_code::new` accepts only ISO 639-1 codes, so every `LanguageCode` is valid. In a programmable transaction, call `language_code::language_code::new` per code, collect the results (empty for instrumental), and pass the vector to `set_languages`:
 
 ```move
-public fun set_languages<RecordingShare>(
-    recording: &mut Recording<RecordingShare>,
-    cap: &RecordingAdminCap<RecordingShare>,
+public fun set_languages(
+    recording: &mut Recording,
+    cap: &RecordingAdminCap,
     languages: vector<LanguageCode>,
 ) {
     assert!(languages.length() <= MAX_LANGUAGES, ETooManyLanguages);
@@ -51,7 +51,7 @@ public fun set_languages<RecordingShare>(
 
 - **At most 10 codes, no repeats.** `MAX_LANGUAGES` is 10. The count is checked before repeats.
 - **Order is kept.** The same codes reordered are a new value that writes and emits.
-- **Only the recording's admin can write.** Another recording's cap has a different share type, so the transaction is rejected before the call runs.
+- **Only the recording's admin can write.** The core checks the recording ID on the cap at runtime.
 - **Every event is a real change.** Setting the held list writes and emits nothing.
 
 Reads are permissionless. `languages(recording)` returns a reference to the stored vector. Check `has_languages` first.
@@ -64,7 +64,7 @@ Reads are permissionless. `languages(recording)` returns a reference to the stor
 | More than 10 codes | `set_languages` aborts with `ETooManyLanguages` (1). |
 | A repeated code | `set_languages` aborts with `ELanguageAlreadyAdded` (2). |
 | Reading a recording with no field | `languages` aborts with `ENoLanguages` (0). |
-| A cap for another recording | The transaction is rejected before the call runs, because the cap's share type differs. |
+| A cap for another recording | `EUnauthorized` (0) in the core module when `uid_mut` checks the object ID. |
 | Setting the list already held, or clearing when absent | No write and no event. |
 
 ## Events
@@ -74,10 +74,11 @@ Reads are permissionless. `languages(recording)` returns a reference to the stor
 | `RecordingLanguagesSetEvent` | `recording_id`, `languages` (the two-letter codes as strings, in order; empty means instrumental) |
 | `RecordingLanguagesClearedEvent` | `recording_id` |
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_language/Published.toml) records a mainnet generation at `0x7a7dbd0cf32b2822523bf0603464a92c017ae4119a137dfc83b517683253f415` and a testnet generation at `0x4bdef95a64af8900065f24c34a66ccf694c96de4324e7fadf491a5bf73a899bf`. Mainnet postdates the last source change and core pin, so it matches this source. Testnet predates both. Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and `language_code` at `0b317ca1e9122c75440e4d2c801079feb4b7a366`. The README states no audit status. The 20 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0x946fe4d534ddfabf31e39258a5ccdddeb0f680e607982a3887448c5c82256dec/contracts) `0x946fe4d534ddfabf31e39258a5ccdddeb0f680e607982a3887448c5c82256dec`
+- [Testnet](https://suiscan.xyz/testnet/object/0x732fce56a6eda9f6a19b0fd531dbf89fb72d3ad36c5b1355578802cfcb2ab0d6/contracts) `0x732fce56a6eda9f6a19b0fd531dbf89fb72d3ad36c5b1355578802cfcb2ab0d6`
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_language) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_language/LICENSE.md). The docs' Apache license does not relicense them.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_language/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/recording_language/tests)
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_language/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_language/sources/recording_language.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/recording_language/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

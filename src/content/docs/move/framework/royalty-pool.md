@@ -1,132 +1,106 @@
 ---
 title: Royalty Pool
-description: Pay a payout currency to registered holders of shares in a composition or recording.
+description: Register shares and claim a work’s royalties in one currency.
 ---
 
-`royalty_pool` turns a work's fixed-supply shares into a claim on one payout currency. Use it to route revenue to shareholders. Follow the setup order below, or funds can wait or be lost.
+Each pool binds one work’s issuance to one payout currency. For example, USDC revenue from a master goes into its recording pool. The song and the master have separate pools even if they share the same owners.
 
-## One Pool per Work and Currency
+## Register a stake
 
-Whitney Houston's recording of "I Will Always Love You" has its own `RecordingShare` type. Its admin creates one pool per payout currency. Every revenue stream in that currency (sales, streams, merchandise) pays holders through it.
+1. Use `new_for_recording` or `new_for_composition` with the matching admin cap and canonical issuance. Share the resulting pool. Each work has one derived pool address per currency.
+2. Pass a positive holding to `royalty_pool_stake::new`. Keep the returned stake. Its shares stay locked until you destroy it.
+3. Register the stake once per pool with `register_stake`. One stake can participate in several currencies for the same issuance. Pass the immutable Sui `AccumulatorRoot` at `0xacc` where required.
+
+## Calculate a payout
+
+A deposit of 100 USDC divided across 80 million registered shares pays 12.50 USDC to a stake of 10 million, before any carried fractional credit. With all 100 million shares registered, the same stake earns 10 USDC. Only registered shares enter the denominator.
+
+The pool tracks a cumulative index scaled by `10^18`. It adds `floor((deposit × 10^18 + remainder) / registered units)` to the index. A stake’s pending amount is `floor((stake units × index − debt) / 10^18)`. The pool carries division remainders and claims preserve fractional credit. Registration settles the pool first and sets the starting debt at the current index. Small remainders can cross changes in participation.
+
+## Settle and claim
+
+- `deposit` adds a balance directly. A pool without registered shares rejects a positive deposit. A zero balance is consumed without changing the index.
+- Funds sent to the pool address accumulate separately. Anyone can call `settle` to distribute settled funds when there are stakes. A second settlement in the same millisecond returns zero. If no stakes are registered, the balance remains at the address. For `Coin<Currency>` objects sent to that address, call `receive_coins` first. A conversion alone doesn’t advance the royalty index.
+- `pending_royalties` reads the indexed amount. It excludes funds still waiting at the address. Use `claim_royalties` with the stake and handle the returned `Balance<Currency>`.
+- `unregister_stake` returns the remaining claim and ends participation in that pool. Any fractional credit from this registration goes back to the pool remainder. Unregister everywhere before `destroy` returns the shares. Transfer a stake only if the recipient should also control its claims.
+
+## Deposit a balance
 
 ```move
-public struct RoyaltyPool<phantom Share, phantom Currency> has key {
-    id: UID,
-    balance: Balance<Currency>,
-    staked_shares: u64,
-    cumulative_royalty_per_share: u256,
-    remainder: u128,
-    last_settled_at_ms: u64,
+public fun deposit<Currency>(self: &mut RoyaltyPool<Currency>, balance: Balance<Currency>) {
+    let value = balance.value();
+    if (value == 0) {
+        balance.destroy_zero();
+        return
+    };
+    assert!(self.staked_shares > 0, ENoStakedShares);
+    self.fold(balance);
 }
 ```
 
-`Share` is the work's share type, `Currency` the payout currency. The pool keeps a cumulative royalty-per-share index, not a holder list, so deposit and claim never loop over holders. `remainder` holds scaled amounts not yet in the index: each deposit's rounding and each unregistering stake's sub-base-unit leftover. A later deposit folds it in, so no value is lost. The invariant `balance · PRECISION == Σ(shares · index − debt) + remainder`, with `PRECISION = 10^18`, means the pool never owes more than it holds.
+## Move reference
 
-The pool's ID derives from the work: at most one canonical pool per work and currency in this package generation. Creation takes the work and its admin cap:
+### `royalty_pool::royalty_pool`
 
-```move
-public fun new_for_composition<CompositionShare, Currency>(
-    composition: &mut Composition<CompositionShare>,
-    cap: &CompositionAdminCap<CompositionShare>,
-): RoyaltyPool<CompositionShare, Currency> {
-    new(composition.uid_mut(cap))
-}
-```
-
-`new_for_recording` does the same for a `Recording` and its `RecordingAdminCap`. Passing the work fixes `Share`. The derivation key is private, so no other package can create a pool at these addresses. A second pool for the same work and currency aborts with `derived_object::EObjectAlreadyExists`. Both return the pool **unshared**.
-
-## Stakes
-
-Shares are ordinary coins, so the pool cannot pay holders it does not know. A holder wraps a positive `Balance<Share>` in a stake and registers it:
-
-```move
-public struct RoyaltyPoolStake<phantom Share> has key, store {
-    id: UID,
-    balance: Balance<Share>,
-    registrations: VecMap<ID, u256>,
-}
-```
-
-`royalty_pool_stake::new(balance, ctx)` creates a stake. `royalty_pool_stake::destroy` returns the balance once every registration is removed. `registrations` maps each pool ID to its accounting debt. One stake can register once in each pool of a work, across currencies.
-
-**Only registered stakes earn.** Each deposit splits among the shares registered when it is folded in. Unregistered shares earn nothing. Their portion goes to registered stakes, so revenue is never stranded. This includes the composition's stake held by a [recording revenue share](/move/framework/recording-revenue-share/).
-
-A stake is a bearer claim: anyone with `&mut RoyaltyPoolStake` can claim its royalties. Keep stakes address-owned, or wrap them in a module that gates access, as a [royalty grant](/move/framework/royalty-grant/) does. A shared or carelessly wrapped stake can be drained.
-
-## Setting Up a Pool
-
-Run these steps in one programmable transaction so no revenue arrives between them:
-
-1. Call `royalty_pool::new_for_recording` or `royalty_pool::new_for_composition` for each payout currency.
-2. Wrap the work's shares with `royalty_pool_stake::new` and call `royalty_pool::register_stake` for every known holder, including the composition's stake from a recording revenue share.
-3. Call `royalty_pool::share` on each pool.
-4. Send each stake to its holder.
-
-Funds sent to the pool's address before step 3 settle to the stakes registered at the first settle, not to whoever registers afterwards. The contracts do not enforce this order. Miso's publishing tools do. Pay revenue to `derive_recording_pool_address<RecordingShare, Currency>(recording)` or `derive_composition_pool_address<CompositionShare, Currency>(composition)`. `derive_release_recording_pool_addresses<Currency>(release)` returns one recording-pool address per track, in track-list order.
-
-## Depositing, Settling, and Claiming
-
-Revenue reaches a pool two ways:
-
-- `deposit(pool, balance)` folds a `Balance<Currency>` in directly. It aborts with `ENoStakedShares` while no shares are registered. A zero deposit is a no-op.
-- Funds sent to the pool's address wait until someone calls `settle(pool, root, clock)` with the system `AccumulatorRoot` at `0xacc` and the `Clock` at `0x6`. `receive_coins` turns `Coin<Currency>` objects sent to the address into funds a later `settle` can fold in.
-
-Start of `settle` (excerpt; the rest folds the redeemed funds into the index and returns their value):
-
-```move
-public fun settle<Share, Currency>(
-    self: &mut RoyaltyPool<Share, Currency>,
-    root: &AccumulatorRoot,
-    clock: &Clock,
-): u64 {
-    let now = clock.timestamp_ms();
-    if (now == self.last_settled_at_ms) return 0;
-    self.last_settled_at_ms = now;
-    if (self.staked_shares == 0) return 0;
-    let funds = hikida::redeem_settled_balance<Currency>(&mut self.id, root);
-```
-
-`settle` redeems at most once per clock timestamp. A second accumulator withdrawal from the same address in the same consensus commit fails the whole transaction with an uncatchable abort in `funds_accumulator::reserve_object_funds_for_withdrawal` (code 5). The guard stops a frequent settler from breaking other callers' registrations. While no shares are registered, funds stay at the address and go to the stakes registered at the next settle. A funded `settle` needs the `enable_object_funds_withdraw` protocol feature.
-
-`register_stake` and `unregister_stake` settle first, so waiting funds go to the stakes registered when they arrived. `claim_royalties(pool, stake)` returns the stake's royalties as a `Balance<Currency>` without settling. Call `settle` first for the latest funds. `unregister_stake` returns everything the stake can still claim, so no prior claim is needed. Its sub-base-unit leftover stays in `remainder` for the next deposit.
-
-## Failure Cases
-
-| Situation | Result |
+| Call | Returns |
 | --- | --- |
-| `deposit` of a positive amount while no shares are registered | Aborts with `ENoStakedShares` (0). |
-| Registering a stake that is already registered in this pool | Aborts with `EStakeAlreadyRegistered` (1). |
-| Claiming or unregistering a stake that is not registered in this pool | Aborts with `ERegistrationNotFound` (2). |
-| `royalty_pool_stake::new` with a zero balance | Aborts with `EZeroBalance` (0). |
-| `royalty_pool_stake::destroy` while registered anywhere | Aborts with `EPoolsRegistered` (1). |
-| Coins in another currency, or funds sent to an ID that is not a work | Unrecoverable. `settle` and `receive_coins` handle only the pool's own `Currency`. |
-
-## Events
+| `share<Currency>(self: RoyaltyPool<Currency>)` | `()` |
+| `deposit<Currency>(self: &mut RoyaltyPool<Currency>, balance: Balance<Currency>)` | `()` |
+| `settle<Currency>(self: &mut RoyaltyPool<Currency>, root: &AccumulatorRoot)` | `u64` |
+| `receive_coins<Currency>(self: &mut RoyaltyPool<Currency>, coins: vector<Receiving<Coin<Currency>>>)` | `u64` |
+| `register_stake<Currency>(self: &mut RoyaltyPool<Currency>, stake: &mut RoyaltyPoolStake, root: &AccumulatorRoot)` | `()` |
+| `unregister_stake<Currency>(self: &mut RoyaltyPool<Currency>, stake: &mut RoyaltyPoolStake, root: &AccumulatorRoot)` | `Balance<Currency>` |
+| `claim_royalties<Currency>(self: &mut RoyaltyPool<Currency>, stake: &mut RoyaltyPoolStake)` | `Balance<Currency>` |
+| `pending_royalties<Currency>(self: &RoyaltyPool<Currency>, stake: &RoyaltyPoolStake)` | `u64` |
+| `work_id<Currency>(self: &RoyaltyPool<Currency>)` | `ID` |
+| `issuance_id<Currency>(self: &RoyaltyPool<Currency>)` | `ID` |
+| `staked_shares<Currency>(self: &RoyaltyPool<Currency>)` | `u64` |
+| `balance_value<Currency>(self: &RoyaltyPool<Currency>)` | `u64` |
+| `cumulative_royalty_per_share<Currency>(self: &RoyaltyPool<Currency>)` | `u256` |
+| `last_settled_at_ms<Currency>(self: &RoyaltyPool<Currency>)` | `u64` |
+| `derive_recording_pool_address<Currency>(recording: &Recording)` | `address` |
+| `derive_composition_pool_address<Currency>(composition: &Composition)` | `address` |
+| `derive_release_recording_pool_addresses<Currency>(release: &Release)` | `vector<address>` |
+| `new_for_recording<Currency>(recording: &mut Recording, cap: &RecordingAdminCap, issuance: &Issuance)` | `RoyaltyPool<Currency>` |
+| `new_for_composition<Currency>(composition: &mut Composition, cap: &CompositionAdminCap, issuance: &Issuance)` | `RoyaltyPool<Currency>` |
 
 | Event | Fields |
 | --- | --- |
-| `RoyaltyPoolCreatedEvent<Share, Currency>` | `pool_id`, `work_id` |
-| `RoyaltyPoolStakeRegisteredEvent<Currency>` | `pool_id`, `stake_id`, `shares`, `staked_shares` |
-| `RoyaltyDepositedEvent<Currency>` | `pool_id`, `value`, `balance`, `cumulative_royalty_per_share` |
-| `RoyaltyClaimedEvent<Currency>` | `pool_id`, `stake_id`, `value`, `balance` |
-| `RoyaltyPoolStakeUnregisteredEvent<Currency>` | `pool_id`, `stake_id`, `shares`, `value`, `balance`, `staked_shares` |
-| `RoyaltyPoolStakeCreatedEvent<Share>` / `RoyaltyPoolStakeDestroyedEvent<Share>` | `stake_id`, `shares` |
+| `RoyaltyPoolCreatedEvent<phantom Currency>` | `pool_id: ID, work_id: ID, issuance_id: ID` |
+| `RoyaltyPoolStakeRegisteredEvent<phantom Currency>` | `pool_id: ID, stake_id: ID, shares: u64, staked_shares: u64` |
+| `RoyaltyDepositedEvent<phantom Currency>` | `pool_id: ID, value: u64, balance: u64, cumulative_royalty_per_share: u256` |
+| `RoyaltyClaimedEvent<phantom Currency>` | `pool_id: ID, stake_id: ID, value: u64, balance: u64` |
+| `RoyaltyPoolStakeUnregisteredEvent<phantom Currency>` | `pool_id: ID, stake_id: ID, shares: u64, value: u64, balance: u64, staked_shares: u64` |
 
-A positive `settle`, including one inside a registration change, emits `RoyaltyDepositedEvent`. Claims emit only for positive amounts. The README shows how an indexer rebuilds every pool and stake from events.
+**Abort codes**
 
-## What a Pool Does Not Do
+`0` ENoStakedShares · `1` EStakeAlreadyRegistered · `2` ERegistrationNotFound · `3` EWrongIssuance
 
-A pool does not make revenue arrive. A [release license](/move/framework/release-license/), a store such as [`record_sale`](/move/framework/record-sale/), or another payer must send it to the canonical address in the pool's currency. A pool does not decide who holds shares. The work's creator receives the full supply, and allocation is up to the product.
+### `royalty_pool::royalty_pool_stake`
 
-## Deployment
+| Call | Returns |
+| --- | --- |
+| `new(shares: Share, ctx: &mut TxContext)` | `RoyaltyPoolStake` |
+| `destroy(self: RoyaltyPoolStake)` | `Share` |
+| `issuance_id(self: &RoyaltyPoolStake)` | `ID` |
+| `value(self: &RoyaltyPoolStake)` | `u64` |
+| `has_registration(self: &RoyaltyPoolStake, pool_id: ID)` | `bool` |
+| `pool_ids(self: &RoyaltyPoolStake)` | `vector<ID>` |
 
-`royalty_pool` pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c) and `hikida` at `e245b09f`. Its [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/royalty_pool/Published.toml) records two generations:
+| Event | Fields |
+| --- | --- |
+| `RoyaltyPoolStakeCreatedEvent` | `stake_id: ID, issuance_id: ID, shares: u64` |
+| `RoyaltyPoolStakeDestroyedEvent` | `stake_id: ID, issuance_id: ID, shares: u64` |
 
-- **Mainnet** `published-at = "0x155434bddf7ccc477e3a03676900b49b295a031230b5e19021cfa5b092a8bcbf"`, published in transaction `4NeUGoycGYw5NSBW7G1KPUvxfGs9M5D71HxtLeUwpSWb` after the last source and dependency-pin change, so it matches this page. It replaced an earlier entry from before the module rename and the `carry` to `remainder` rename.
-- **Testnet** `published-at = "0xd6d13d85d5748ce6faa6b2670e5b8039aa7bf8894735c9506ec78a578a7f9b31"`, recorded before later source changes, including renaming the modules to `royalty_pool` and `royalty_pool_stake`, so it predates this source.
+**Abort codes**
 
-Packages that hold stakes or take pool objects, such as [`recording_revenue_share`](/move/framework/recording-revenue-share/) and [`royalty_grant`](/move/framework/royalty-grant/), work only with pools of the `royalty_pool` package they link. The README states no audit status. The 59 unit tests pass locally with Sui 1.82.2. The unit-test VM does not settle accumulator funds, so test a funded `settle` and the same-commit guard on localnet or a network. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
+`0` EZeroShares · `1` EPoolsRegistered
 
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/royalty_pool) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/royalty_pool/LICENSE.md). The docs' Apache license does not relicense them.
+## Package IDs
 
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/royalty_pool/README.md), [`royalty_pool` module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/royalty_pool/sources/royalty_pool.move), [`royalty_pool_stake` module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/royalty_pool/sources/royalty_pool_stake.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/royalty_pool/tests).
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xa0299233f3ce0aae2ecc8cdac0c8a0567296a36884b27014f60039e88a394b0d/contracts) `0xa0299233f3ce0aae2ecc8cdac0c8a0567296a36884b27014f60039e88a394b0d`
+- [Testnet](https://suiscan.xyz/testnet/object/0xc5df8132f3b8ec3d57386bf84dc3236a9db1b40414168646e1d1a01c831ba837/contracts) `0xc5df8132f3b8ec3d57386bf84dc3236a9db1b40414168646e1d1a01c831ba837`
+
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/royalty_pool/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/royalty_pool/tests)
+
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

@@ -58,15 +58,11 @@ A kind is 1 to 32 bytes (bytes, not characters), checked before the cap. It fits
 | `ReleaseKindSetEvent` | `release_id`, `kind`; only when the stored value changes |
 | `ReleaseKindClearedEvent` | `release_id`; only when a kind was removed |
 
-## Deployment
+## Package IDs
 
-At commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, [`Published.toml`](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_kind/Published.toml) records:
+- [Mainnet](https://suiscan.xyz/mainnet/object/0xcf5a486e2d8737cc23bbf8c17a75792134d23b92d03b1efeaada543285cc9b7c/contracts) `0xcf5a486e2d8737cc23bbf8c17a75792134d23b92d03b1efeaada543285cc9b7c`
+- [Testnet](https://suiscan.xyz/testnet/object/0x43b3b394d5ecf29a83cbc693688c0e9f9f18b623f7a557004020cfade5fed6d4/contracts) `0x43b3b394d5ecf29a83cbc693688c0e9f9f18b623f7a557004020cfade5fed6d4`
 
-- Mainnet: `0x92da58c54321af4128a8fc28c9ab8a8d04fc5a9485e0796a869c5a590951f711`. Postdates the last change to this package's source and manifest: matches this source.
-- Testnet: recorded before the repin to the mainnet core. Predates this source.
+[Check network compatibility](/move/framework/#compatibility-and-deployments) · [Source](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_kind/sources) · [Tests](https://github.com/misofm/framework/tree/5d82a66a91c61ed953dff823883fbcb43ba7e196/release_kind/tests)
 
-Pins `miso_music` at [`bc547c79`](https://github.com/misofm/music-protocol/tree/bc547c79a2d3a6db6543ba7b12260ce70b93731c). The README does not mention an audit. The 21 unit tests pass locally. See [Compatibility and Deployments](/move/framework/#compatibility-and-deployments).
-
-Excerpts on this page are from [`misofm/framework`](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_kind) at commit `ffbc8f0b2852932f879f00130117c5b597ea7db7`, © Miso Labs, Inc., licensed under [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_kind/LICENSE.md). The docs' Apache license does not relicense them.
-
-Source: [README](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_kind/README.md), [module](https://github.com/misofm/framework/blob/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_kind/sources/release_kind.move), and [tests](https://github.com/misofm/framework/tree/ffbc8f0b2852932f879f00130117c5b597ea7db7/release_kind/tests).
+Contract excerpts and API definitions from `misofm/framework` at `5d82a66a91c61ed953dff823883fbcb43ba7e196`. © Miso Labs, Inc. [FSL-1.1-ALv2](https://github.com/misofm/framework/blob/5d82a66a91c61ed953dff823883fbcb43ba7e196/LICENSE.md)

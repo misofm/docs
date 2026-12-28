@@ -1,31 +1,41 @@
 ---
-title: Miso Music Protocol
-description: Developer docs for the Miso Music Protocol and its Sui Move packages.
+title: Miso Docs
+description: Connect an assistant to Miso Admin or build a music application on Sui.
 sidebar:
   label: Home
 ---
 
-import { LinkButton } from "@/components/ui/link-button";
-
-Music identity, ownership, and licensing on Sui.
-
-<div class="not-prose flex flex-wrap gap-3 my-6">
-  <LinkButton href="/move/music-protocol/" variant="primary" icon>Explore the Protocol</LinkButton>
-  <LinkButton href="/move/" variant="secondary">Browse packages</LinkButton>
-</div>
-
-The [Miso Music Protocol](https://github.com/misofm/music-protocol) core is small. A composition identifies a written work, a recording points to a composition, and a release orders recordings. Each work has a fixed-supply share type. Licensing, royalties, credits, titles, artwork, and sales live in separate packages.
-
 <CardGrid>
-  <Card title="Understand the objects" icon="ph:puzzle-piece">
-    How the objects relate, and why economic and descriptive rules live in extensions. [Read the model](/move/music-protocol/).
+  <Card title="Connect an assistant" href="/mcp/" icon="ph:plugs-connected">
+    Let an app read your Parties and prepare drafts for your review.
   </Card>
-  <Card title="Understand ownership" icon="ph:git-branch">
-    Per-work share types, administration versus ownership, and how royalties connect. [Explore composition ownership](/move/music-protocol/composition/#composition-shares).
+  <Card title="Build an MCP client" href="/mcp/quickstart/" icon="ph:terminal-window">
+    Look up a recording and its credits without signing in.
   </Card>
-  <Card title="Choose a package" icon="ph:database">
-    Metadata extensions, royalty pools, revenue shares, Records, and more. [Browse the packages overview](/move/).
+  <Card title="Model a release" href="/move/music-protocol/" icon="ph:vinyl-record">
+    Link a song to its recordings, then put the tracks in release order.
+  </Card>
+  <Card title="Integrate with Move" href="/move/music-protocol/integrating/" icon="ph:code">
+    Run the contracts locally, pin dependencies, and find deployed package IDs.
   </Card>
 </CardGrid>
 
-These pages describe the source model as of November 2026. Source, pinned dependencies, and published on-chain generations can differ. Before building a transaction, use the package IDs and APIs of the deployed generation.
+## What do you want to do?
+
+| Task | Start here |
+| --- | --- |
+| Find a composition, recording, release or royalty pool | [Public catalog tools](/mcp/catalog/) |
+| Look up an artist or label you manage | [Party tools](/mcp/tools/) |
+| Review names before publishing | [Party drafts](/mcp/drafts/) |
+| Credit a performer under a stage name | [Recording credits](/move/framework/recording-credits/) |
+| Distribute royalties to shareholders | [Royalty pools](/move/framework/royalty-pool/) |
+| Sell numbered copies of a release | [Record sales](/move/framework/record-sale/) |
+| Give a listener a complimentary copy | [Record delivery](/move/framework/record-delivery/) |
+
+## How Miso fits together
+
+A [Party](/move/party-protocol/) identifies a person or group. A [Composition](/move/music-protocol/composition/) identifies a song. Each [Recording](/move/music-protocol/recording/) points to one song, and a [Release](/move/music-protocol/release/) lists recordings in order.
+
+Use the [Framework](/move/framework/) to add credits, audio, shares, licenses, and sales. An artist can register a song before deciding whether to issue shares.
+
+[Browse all Move packages](/move/) · [Open Miso Admin](https://admin.miso.fm/) · [Licensing](/licensing/)
