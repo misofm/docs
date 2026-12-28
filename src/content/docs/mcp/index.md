@@ -1,9 +1,9 @@
 ---
 title: Miso MCP
-description: Connect an assistant to the Parties you manage in Miso Admin.
+description: Browse music and royalties or connect an assistant to your Miso Admin account.
 ---
 
-Miso’s Model Context Protocol (MCP) server lets an app list your [Parties](/move/party-protocol/), read a profile, and prepare names for review. An app can’t sign for you, move funds, or publish a Party on its own.
+Miso’s Model Context Protocol (MCP) server lets an app look up music, credits, ownership and royalties without signing in. With your permission, it can also list the [Parties](/move/party-protocol/) you manage and prepare names for review. An app can’t sign for you, move funds, or publish a Party on its own.
 
 ## Choose a network
 
@@ -21,7 +21,15 @@ https://api.miso.fm/v1/mcp
 
 Each network has its own accounts, connections, and drafts. Start on testnet. A mainnet Party won’t appear there.
 
+## Explore the public catalog
+
+Add the server URL to a client that supports sessionless MCP `2026-07-28`. Try asking **“Find the latest release and show its tracks, credited artists and available editions.”**
+
+The assistant can call `list_releases`, then pass the first release’s `id` as `releaseId` to `list_release_tracks`, `get_release_credits` and `list_pressings`. Compare editions by supply and sale state. See all [public catalog tools](/mcp/catalog/).
+
 ## Connect an assistant
+
+Connect only if you want the assistant to find your managed Parties or work with your drafts.
 
 1. In your app, add a **remote HTTP MCP server**. Paste the server URL for your network. The app must support sessionless MCP `2026-07-28` and OAuth Client ID Metadata Documents.
 2. Start the connection **from the app**. Sign in to Miso Admin in the browser it opens. For a first test, ask the app to request only `parties:read`.

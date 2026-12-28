@@ -4,16 +4,17 @@
 
 - [Complete documentation](https://docs.miso.fm/llms-full.txt): All pages in reading order.
 
-MCP uses protocol 2026-07-28. Mainnet stops at draft review. Tool calls cannot sign or publish. Always match the authorization server, API, and wallet network.
+MCP uses protocol 2026-07-28. Public reads need no token. Mainnet Party creation stops at draft review. Tool calls cannot sign or publish. Always match the authorization server, API, and wallet network.
 
 On Sui, verify package IDs before combining objects. Shares are optional and separate from credits. Royalties depend on registered stakes. Contract excerpts retain their source licenses.
 
 ## Miso MCP
 
-- [Miso MCP](https://docs.miso.fm/mcp/index.md): Connect an assistant to the Parties you manage in Miso Admin.
-- [Send your first request](https://docs.miso.fm/mcp/quickstart/index.md): Discover Miso’s tools on testnet and read your first page of Parties.
+- [Miso MCP](https://docs.miso.fm/mcp/index.md): Browse music and royalties or connect an assistant to your Miso Admin account.
+- [Send your first request](https://docs.miso.fm/mcp/quickstart/index.md): Find a recording on testnet and look up its credits.
 - [Authenticate an MCP client](https://docs.miso.fm/mcp/authentication/index.md): Use OAuth with PKCE to connect an app to one Miso wallet on one network.
-- [MCP tool reference](https://docs.miso.fm/mcp/tools/index.md): Check the inputs, permissions, and response fields for the four Party tools.
+- [MCP tool reference](https://docs.miso.fm/mcp/tools/index.md): Choose a public lookup or an account tool and check its permissions.
+- [Public catalog tools](https://docs.miso.fm/mcp/catalog/index.md): Browse indexed music, credits, ownership and royalties. Check live sale terms before buying and the current Sui epoch before unlocking a record.
 - [Prepare a Party draft](https://docs.miso.fm/mcp/drafts/index.md): Let a user review names and track each approved creation without submitting twice.
 - [Troubleshoot MCP](https://docs.miso.fm/mcp/troubleshooting/index.md): Identify a failed connection, permission check, or Party request and recover safely.
 

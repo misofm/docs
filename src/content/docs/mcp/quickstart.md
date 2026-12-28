@@ -1,9 +1,9 @@
 ---
 title: Send your first request
-description: Discover Miso’s tools on testnet and read your first page of Parties.
+description: Find a recording on testnet and look up its credits.
 ---
 
-Use Bash, curl, and jq to inspect the server. The first two requests are public. The last one requires a [read token](/mcp/authentication/).
+Use Bash, curl, and jq to inspect the server. You can discover tools and read recording credits without an account. Only the optional last step requires a [read token](/mcp/authentication/).
 
 [Choose the right endpoint](/mcp/#choose-a-network) if you already have an integration. You can also [inspect a complete HTTP request](#http-request-format) before building a client.
 
@@ -21,13 +21,9 @@ miso_rpc() {
   if [[ -n "$name" ]]; then
     headers+=(-H "Mcp-Name: $name")
   fi
-  case "$method" in
-    tools/call)
-      if [[ -z "${MISO_ACCESS_TOKEN:-}" ]]; then
-        echo "Set MISO_ACCESS_TOKEN for this network first." >&2
-        return 1
-      fi
-      headers+=(-H "Authorization: Bearer $MISO_ACCESS_TOKEN")
+  case "$name" in
+    list_my_parties|get_party|prepare_party_creation|get_party_request)
+      headers+=(-H "Authorization: Bearer ${MISO_ACCESS_TOKEN:?Set a token for this network}")
       ;;
   esac
   body=$(jq -nc --arg version "$VERSION" --arg method "$method" \
@@ -57,16 +53,25 @@ Expect `["2026-07-28"]`. Skip `initialize` and session headers. The server handl
 miso_rpc tools/list '' '{}' | jq -r '.result.tools[].name' | sort
 ```
 
-```text
-get_party
-get_party_request
-list_my_parties
-prepare_party_creation
+Look for `list_recordings` and `get_recording_credits`. The server lists both [public lookups](/mcp/catalog/) and [account tools](/mcp/tools/). It checks permissions when you call a tool.
+
+## 3. Find a recording and its credits
+
+```bash
+recording=$(miso_rpc tools/call list_recordings '{"limit":1}' |
+  jq -ec '.result.structuredContent.items[0] // empty')
+if [[ -n "$recording" ]]; then
+  args=$(jq -c '{recordingId:.id}' <<<"$recording")
+  miso_rpc tools/call get_recording_credits "$args" |
+    jq '.result.structuredContent.credits // .result.content // .error'
+fi
 ```
 
-Tool discovery shows the whole catalog. The server checks your permissions when you call a tool.
+Each credit identifies a Party, its display name and its roles. Use the display name for artist billing. To find the writers, pass the recording’s `compositionId` to `get_composition_credits`.
 
-## 3. Read your Parties
+If you get no recording, inspect the full `list_recordings` response. An empty `items` array means the page has no recordings. [Check for tool errors](/mcp/troubleshooting/) before retrying.
+
+## 4. Read your Parties (optional)
 
 [Authorize your client](/mcp/authentication/) for `parties:read`. Use a short-lived testnet token. The prompt below keeps its value out of shell history. Avoid shell tracing and shared machines.
 

@@ -3,7 +3,7 @@ title: Troubleshoot MCP
 description: Identify a failed connection, permission check, or Party request and recover safely.
 ---
 
-Start with [public discovery](/mcp/quickstart/). If it lists four tools, the server is reachable. Check authorization and tool errors separately.
+Start with [public discovery](/mcp/quickstart/). If discovery works, call `get_network_config` with `{}` to verify the data service and network. Check authorization and tool errors separately.
 
 ## The app won’t connect
 
@@ -21,7 +21,7 @@ Start with [public discovery](/mcp/quickstart/). If it lists four tools, the ser
 | Status | Recovery |
 | --- | --- |
 | `400` | Check the JSON body, protocol version and routing headers. OAuth clients should check the error code and restart if the grant is invalid. |
-| `401` | Read `WWW-Authenticate`. Check the resource and refresh once. If refresh fails, reconnect. |
+| `401` | For public reads, omit `Authorization`. For account tools, read `WWW-Authenticate`. Check the resource and refresh once. If refresh fails, reconnect. |
 | `403` | Check origin, network and whether execution is enabled. |
 | `404` or `405` | POST to the exact MCP endpoint. Use GET for OAuth discovery and browser authorization. |
 | `413` | Reduce the request below the 64 KiB limit. |
@@ -31,6 +31,7 @@ Start with [public discovery](/mcp/quickstart/). If it lists four tools, the ser
 
 Read `error` on the JSON-RPC response and `isError` on the tool result. The first indicates a protocol error. The second can indicate an invalid input or an application decision.
 
+- **Object unavailable.** Check the network, object type and full ID. For example, `get_recording` takes `recordingId`, while `get_composition` takes `compositionId`.
 - **Missing permissions.** Compare granted [scopes](/mcp/authentication/#3-choose-permissions) with the [tool table](/mcp/tools/). Ask for a new connection only if the user wants the extra access.
 - **Party unavailable.** Check the full Party ID against a fresh list on this wallet.
 - **Draft unavailable.** Use the original connection and request UUID. A different app or a new grant can’t retrieve it.

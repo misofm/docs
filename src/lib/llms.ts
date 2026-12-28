@@ -5,6 +5,7 @@ export const docIds = [
   'mcp/quickstart',
   'mcp/authentication',
   'mcp/tools',
+  'mcp/catalog',
   'mcp/drafts',
   'mcp/troubleshooting',
   'move',

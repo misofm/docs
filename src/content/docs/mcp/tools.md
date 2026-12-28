@@ -1,7 +1,13 @@
 ---
 title: MCP tool reference
-description: Check the inputs, permissions, and response fields for the four Party tools.
+description: Choose a public lookup or an account tool and check its permissions.
 ---
+
+## Public lookups
+
+[Public catalog tools](/mcp/catalog/) take explicit IDs, addresses or filters. They need no sign-in. Use `get_public_party` with `partyId` to read a profile. Use `get_party` with `party_id` to verify that the connected wallet manages it.
+
+## Account tools
 
 Pass each example as the `arguments` object of `tools/call`. Use the [quickstart helper](/mcp/quickstart/) to send it. Examples use fictional names and IDs. Replace IDs with values returned on the same network.
 

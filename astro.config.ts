@@ -22,6 +22,7 @@ const nimbusConfig = defineNimbusConfig({
           { label: "Send your first request", link: "/mcp/quickstart/" },
           { label: "Authenticate an MCP client", link: "/mcp/authentication/" },
           { label: "MCP tool reference", link: "/mcp/tools/" },
+          { label: "Public catalog tools", link: "/mcp/catalog/" },
           { label: "Prepare a Party draft", link: "/mcp/drafts/" },
           { label: "Troubleshoot MCP", link: "/mcp/troubleshooting/" },
         ],

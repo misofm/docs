@@ -3,11 +3,13 @@ title: Authenticate an MCP client
 description: Use OAuth with PKCE to connect an app to one Miso wallet on one network.
 ---
 
+Skip OAuth for [public catalog tools](/mcp/catalog/). Use it for managed Parties and drafts.
+
 Each connection belongs to one app, wallet, and network. Use the authorization code flow with an S256 proof key (PKCE). Your app receives an access token. The user keeps control of signing in Miso Admin.
 
 ## 1. Discover the endpoints
 
-Start from the protected resource. An unauthenticated `tools/call` also returns its metadata URL in the `WWW-Authenticate` header.
+Start from the protected resource. An unauthenticated `tools/call` for an account tool also returns its metadata URL in the `WWW-Authenticate` header.
 
 ```bash
 API=https://api.testnet.miso.fm
@@ -43,7 +45,7 @@ Register the complete callback URI. Use HTTPS. Local clients may use HTTP on `12
 | `party-drafts:write` | Prepare drafts when combined with `parties:read`. |
 | `party-drafts:read` | Check requests made through this connection. |
 
-Send an explicit space-separated `scope`. Omitting it asks for all three. A read-only catalog needs just `parties:read`. A draft workflow that checks for completion needs all three. No scope grants signing authority.
+Send an explicit space-separated `scope`. Omitting it asks for all three. Listing the user’s managed Parties needs just `parties:read`. A draft workflow that checks for completion needs all three. No scope grants signing authority.
 
 ## 4. Open consent in the browser
 
@@ -99,7 +101,7 @@ const tokens = await tokenRequest({
 });
 ```
 
-The connection becomes active at exchange. Send `Authorization: Bearer <access_token>` on tool calls to that resource only. Keep tokens, callbacks, cookies and verifiers out of prompts, URLs you share, and logs. Never ask the user for a wallet key or a signer approval code.
+The connection becomes active at exchange. Send `Authorization: Bearer <access_token>` only on account calls to that resource. Keep tokens, callbacks, cookies and verifiers out of prompts, URLs you share, and logs. Never ask the user for a wallet key or a signer approval code.
 
 ## 6. Refresh and disconnect
 
